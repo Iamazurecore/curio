@@ -1,0 +1,1 @@
+{"name":"curio","private":true,"type":"module","scripts":{"start":"npx --yes serve site","update":"node scripts/update.mjs","notify":"node scripts/notify.mjs"},"dependencies":{"web-push":"^3.6.7"}}
