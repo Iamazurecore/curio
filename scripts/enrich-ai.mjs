@@ -39,7 +39,7 @@ for (let i = 0; i < need.length; i += 20) {
     const p = page.get(t); if (!p?.extract || p.missing || p.pageprops?.disambiguation !== undefined) { none.push(w); continue; }
     for (const d of all.filter(d => d.w === w)) {
       d.wk = blocks(p.extract, 3000); d.u = p.fullurl; d.short = 1;
-      if (p.thumbnail?.source.includes('/commons/') && p.thumbnail.width >= 200) Object.assign(byId.get(d.id), { img: p.thumbnail.source, i: [0, 0, p.thumbnail.width, p.thumbnail.height] });
+      if (p.thumbnail?.source.includes('/commons/') && !/logo|thumbnail\.jpg|flag_of/i.test(p.thumbnail.source) && p.thumbnail.width >= 200) Object.assign(byId.get(d.id), { img: p.thumbnail.source, i: [0, 0, p.thumbnail.width, p.thumbnail.height] });
     }
   }
   await wait(1);
