@@ -195,22 +195,26 @@ function listen() {
 }
 
 /* ---------- on this day ---------- */
-const slim = e => { const name = p => (p.titles?.normalized || '').length, ps = [...(e.pages || [])].sort((a, b) => name(b) - name(a)), p = ps.find(p => p.thumbnail) || ps[0]; /* the longest title is usually the most specific page */  return { y:e.year, h:e.text, x:p?.extract || '', t:p?.titles?.normalized || '', u:p?.content_urls?.mobile?.page || '', i:p?.thumbnail?.source || '' }; };
+const slim = e => { const ps = e.pages || [], p = ps.find(p => p.titles?.normalized && e.text.startsWith(p.titles.normalized)) || ps[0]; // the person or event the line opens with, else the first linked page
+  return { y:e.year, h:e.text, x:p?.extract || '', t:p?.titles?.normalized || '', u:p?.content_urls?.mobile?.page || '', i:p?.thumbnail?.source || '', all:ps.map(p => `${p.titles?.normalized || ''} ${p.description || ''}`).join(' ') }; };
 const SCI = /\b(discover(s|ed|y|ies)|spacecraft|space (probe|shuttle|station)|satellite|rocket|telescope|patent\w*|invent(s|ed|ion|or)|scientist\w*|physicist\w*|chemist\w*|astronom\w*|vaccine|NASA|orbit\w*|comet|laboratory|x-rays?|radiation|first (flight|photograph|film|telephone|computer|transplant)|paying audience|dinosaur|species|element)\b/i;
 const WILD = /\b(first|stolen|steals?|theft|mysterious\w*|hoax|escapes?|balloon|monkey|elephant|record|longest|tallest|banned|duel|pirate\w*|by mistake|accidentally|sudden|unidentified|treasure|ice)\b/i;
-// Highlights must never dress up a tragedy as a curiosity; those events stay in the timeline.
-const GRAVE = /\b(war|wars|battles?|military|army|troops|soldiers?|naz\w+|deport\w*|protests?|uprising|unrest|revolt|riots?|assassinat\w*|execut\w*|bomb\w*|terror\w*|attack\w*|hijack\w*|crash\w*|disaster|earthquake|tsunami|famine|genocide|coup|invasion|invade\w*|conquest|captur\w*|imprison\w*|arrest\w*|shoot\w*|shot|injur\w*|victims?|suicide|drown\w*|collaps\w*|missing|slave\w*|president|minister|elected|election|parliament)\b/i;
-const light = e => !HARSH.test(e.h) && !GRAVE.test(e.h);
+// Highlights are opt-in: an event needs a clearly good subject, and neither its text, its linked pages nor its summary may touch harm.
+// Everything else still appears in the timeline, in order and without a label.
+const GOOD = /\b(premier\w*|perform\w*|publish\w*|publication|opens?|opened|unveil\w*|museum|library|university|orchestra|symphony|opera|ballet|novel|painting|exhibition|broadcast|composer|theatre|completes?|expedition|summit|explorer|circumnavigat\w*|national park|endangered species act|olympic\w*|railway|streetcars?|bridge opens|lighthouse|cathedral|abbey|consecrated|coin|calendar|chess|marathon)\b/i;
+const GRAVE = /\b(war|wars|battles?|military|army|troops|soldiers?|naz\w+|deport\w*|protests?|uprising|unrest|revolt|riots?|assassinat\w*|execut\w*|bomb\w*|terror\w*|attack\w*|hijack\w*|crash\w*|disaster|earthquake|tsunami|famine|genocide|coup|invasion|invade\w*|conquest|captur\w*|imprison\w*|arrest\w*|shoot\w*|shot|injur\w*|victims?|suicide|drown\w*|collaps\w*|missing|slave\w*|president|minister|elected|election|parliament|murder\w*|homicide|kill\w*|killer|body|bodies|corpse|crime|criminal|rape\w*|abus\w*|kidnap\w*|disappear\w*|victim|prison\w*|sentenced|convict\w*|trial|cult|racis\w*|segregat\w*|lynch\w*|refugee\w*|occup(ied|ation)|nuclear test|epidemic|pandemic|plague|dies|died|death)\b/i;
+const clean = t => !HARSH.test(t) && !GRAVE.test(t), light = e => clean(`${e.h} ${e.all}`) && clean(e.x.slice(0, 400));
+const good = e => (SCI.test(e.h) || GOOD.test(e.h)) && light(e);
 let dayData = null;
 async function getDay() {
   const d = today(); if (dayData?.d === d) return dayData;
-  try { const c = JSON.parse(localStorage.getItem('curio.day2')); if (c?.d === d) return dayData = c; } catch {}
+  try { const c = JSON.parse(localStorage.getItem('curio.day3')); if (c?.d === d) return dayData = c; } catch {}
   const [, m, dd] = d.split('-');
   try {
     const r = await fetch(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/all/${m}/${dd}`, { signal:AbortSignal.timeout?.(9000) }); if (!r.ok) throw 0; const j = await r.json();
-    const births = (j.births || []).map(slim).filter(b => b.x).sort((a, b) => b.x.length + !!b.i * 200 - a.x.length - !!a.i * 200).slice(0, 12);
+    const births = (j.births || []).map(slim).filter(b => b.x && clean(`${b.h.replace(/\(died \d+\)/, '')} ${b.x}`)).sort((a, b) => b.x.length + !!b.i * 200 - a.x.length - !!a.i * 200).slice(0, 12);
     dayData = { d, live:true, top:(j.selected || []).map(slim), births, events:(j.events || []).map(slim) };
-    try { localStorage.setItem('curio.day2', JSON.stringify(dayData)); } catch {}
+    try { localStorage.setItem('curio.day3', JSON.stringify(dayData)); } catch {}
   } catch { // offline, or a viewer that blocks other sites: use dated lines from the textbooks
     const all = await load('data/days.json').catch(() => []), n = s => { const [a, b] = s.split('-'); return Date.UTC(2024, a - 1, b) / DAY; }, k = n(`${m}-${dd}`), dist = e => Math.min(Math.abs(n(e.d) - k), 366 - Math.abs(n(e.d) - k));
     dayData = { d, live:false, top:[], births:[], events:[...all].sort((a, b) => dist(a) - dist(b)).slice(0, 8).map(e => ({ y:e.y, h:e.h, x:'', b:e.b, on:e.d, near:dist(e) })) };
@@ -230,9 +234,9 @@ async function day() {
   const title = new Date().toLocaleDateString('en-GB', { day:'numeric', month:'long' }), out = [el('h2', 'hook', title)], used = new Set();
   const take = l => { const e = l.find(e => !used.has(e.h)); if (e) used.add(e.h); return e; }, sec = (t, ...k) => out.push(el('h2', '', t), ...k);
   if (D.live) {
-    const lead = take(D.top.filter(e => e.i && light(e) && e.y < 2000)) || take(D.top.filter(light)) || take(D.events.filter(e => light(e) && e.i)) || take(D.top); if (lead) { if (lead.i) { const im = new Image(); im.alt = ''; im.src = lead.i; im.referrerPolicy = 'no-referrer'; im.onerror = () => im.parentElement.remove(); out.push(el('figure', '', im)); } out.push(event(lead)); }
-    const sci = take([...D.top, ...D.events].filter(e => SCI.test(e.h) && light(e))), wild = take(D.events.filter(e => WILD.test(e.h) && light(e))), round = take(D.events.filter(e => { const n = new Date().getFullYear() - e.y; return n > 0 && n % 25 === 0 && light(e); }));
-    if (sci) sec('Science and discovery', event(sci)); if (wild) sec('You might not believe this one', event(wild)); if (round) sec('A round anniversary', event(round));
+    const lead = take([...D.top, ...D.events].filter(e => good(e) && e.i)) || take([...D.top, ...D.events].filter(good)); if (lead) { if (lead.i) { const im = new Image(); im.alt = ''; im.src = lead.i; im.referrerPolicy = 'no-referrer'; im.onerror = () => im.parentElement.remove(); out.push(el('figure', '', im)); } out.push(event(lead)); }
+    const sci = take([...D.top, ...D.events].filter(e => SCI.test(e.h) && light(e))), wild = take(D.events.filter(e => WILD.test(e.h) && good(e))), round = take(D.events.filter(e => { const n = new Date().getFullYear() - e.y; return n > 0 && n % 25 === 0 && good(e); }));
+    if (sci) sec('Science and discovery', event(sci)); if (wild) sec('Worth knowing', event(wild)); if (round) sec('A round anniversary', event(round));
     if (D.births.length) sec('Born today', ...D.births.slice(0, 4).map(b => event(b, 'born')));
     const l = [...D.events].sort((a, b) => a.y - b.y); let split = !S.birth; sec('The whole day, oldest first', ...l.flatMap(e => { const r = []; if (!split && e.y >= S.birth) { split = true; r.push(el('div', 'sep', 'Everything above was before your time')); } r.push(event(e)); return r; }));
     out.push(el('p', 'note', 'From Wikipedia, CC BY-SA 4.0.'));
