@@ -97,6 +97,50 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .sh h2{font-size:20px;letter-spacing:-.015em;margin:30px 0 10px}.sh .grp{background:var(--fill)}
 textarea{width:100%;min-height:92px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);padding:12px 14px;font:inherit;resize:vertical;display:block}
 #toast{position:fixed;left:50%;bottom:calc(var(--tab) + 16px);transform:translateX(-50%);background:light-dark(#1c1c1e,#f2f2f7);color:light-dark(#fff,#000);padding:9px 16px;border-radius:20px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;white-space:nowrap}#toast.on{opacity:1}
+#pane,.brand,.first{display:none}
+.tg h2.first{display:none}
+
+/* ---------- layout by window size ----------
+   compact: under 600 wide, or any window under 480 tall (a phone on its side). Everything above this line.
+   medium 600: side rail, centred windows.  expanded 840: list beside story.  large 1200: labelled sidebar.
+   app.js uses the same 840 x 480 line (WIDE). */
+@media(min-width:600px) and (min-height:480px){
+:root{--tab:0px;--nav:calc(80px + env(safe-area-inset-left,0px));--pw:0px}
+nav{top:0;right:auto;width:var(--nav);height:auto;flex-direction:column;justify-content:flex-start;gap:6px;padding:calc(var(--st) + 20px) 8px 20px calc(8px + env(safe-area-inset-left,0px));border-top:0;border-right:.5px solid var(--line);overflow-y:auto}
+nav button{flex:none;width:100%;height:60px;border-radius:12px;gap:3px}
+.view{left:var(--nav);right:var(--pw)}#top{left:var(--nav);right:var(--pw)}
+.card{max-width:640px;padding-inline:32px;padding-bottom:20px}.hook{font-size:34px}.hook.m{font-size:30px}.hook.l{font-size:26px}.card .sub{font-size:18px}
+.list .wrap{max-width:760px;padding:0 24px}
+.lead img{height:320px}.lead h2.hook{font-size:28px}
+.tg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}.tg h2,.tg h2.first{display:block;margin-top:8px}
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;background:none;border-radius:0;overflow:visible}.map .row{background:var(--cell);border-radius:12px;padding:14px 16px}.map .row::before{display:none}
+dialog{margin:auto;max-width:680px;height:min(860px,calc(100% - 64px));border-radius:16px}#play{max-width:600px}.sh{padding-inline:28px}
+dialog[open]{animation-name:grow}@keyframes grow{from{transform:scale(.97);opacity:0}}
+#upd,#toast{left:calc((100vw + var(--nav) - var(--pw))/2);bottom:24px}}
+@media(min-width:840px) and (min-height:480px){
+.list .wrap{max-width:1080px}
+.tw{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}.lead{margin:0}.lead img{height:min(44vh,400px)}.tg{grid-template-columns:minmax(0,1fr);gap:4px}.tg h2.first{display:none}.tg h2{margin-top:20px}
+#st{columns:2;column-gap:24px}#st section{break-inside:avoid}#st section:first-child h2{margin-top:0}
+body.pane{--pw:calc((100vw - var(--nav))/2)}body.pane[data-view=saved],body.pane[data-view=explore]{--pw:calc(100vw - var(--nav) - 380px)}
+body.pane #pane{display:block;position:fixed;top:0;right:0;bottom:0;width:var(--pw);background:var(--bg);border-left:.5px solid var(--line)}
+#pane .sh{padding:var(--st) 32px 40px}#pane .sh>*{max-width:680px;margin-inline:auto}#pane .bar .t{visibility:hidden}#pane .hook{font-size:28px}
+body.pane .list .wrap{padding:0 16px}.row[aria-current=true]{background:var(--fill)}body.pane .list .row[aria-current=true]{background:light-dark(#dce9fb,#1f2f45)}body.night.pane .list .row[aria-current=true]{background:#3a2814}
+/* the card beside it already shows the headline; the picture stays, because diagrams need the larger size */
+body.pane[data-view=feed] #pane .echo>.hook{display:none}
+body.pane .card{padding-inline:28px}body.pane .card .hook{font-size:clamp(24px,2.5vw,34px)}body.pane .card .hook.l{font-size:clamp(20px,2vw,26px)}body.pane .card .more{visibility:hidden}}
+@media(min-width:1200px) and (min-height:480px){
+:root{--nav:calc(240px + env(safe-area-inset-left,0px))}
+nav{padding-inline:calc(16px + env(safe-area-inset-left,0px)) 16px;align-items:stretch}.brand{display:block;font-size:26px;font-weight:700;letter-spacing:-.02em;padding:0 12px 16px}
+nav button{max-width:none;height:44px;flex-direction:row;justify-content:flex-start;gap:12px;padding:0 12px;font-size:16px;color:var(--ink);border-radius:10px}nav button[aria-current=page]{background:var(--fill)}
+.list .wrap{padding:0 32px}body.pane .list .wrap{padding:0 16px}}
+@media(hover:hover){nav button:hover,.ic:hover{background:var(--fill)}.map .row:hover,.lead:hover{filter:brightness(.98)}.cta:hover{opacity:.9}}
+@media(max-height:479px){ /* a phone on its side: picture beside text, slim bars */
+:root{--tab:calc(44px + var(--sb))}nav{padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}nav button{height:44px;flex-direction:row;gap:8px;max-width:180px;font-size:13px}nav svg{width:20px;height:20px}
+.view{left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px)}
+#top{height:calc(var(--st) + 40px);padding-top:calc(var(--st) + 4px)}
+.card{max-width:860px;padding:calc(var(--st) + 42px) 20px 2px}.body{flex-direction:row;align-items:center;justify-content:flex-start;gap:24px}.card .pic{flex:0 0 38%;width:38%!important;max-height:100%;align-self:center}.card .body>div:last-child{flex:1}
+.hook,.hook.m,.hook.l{font-size:20px}.card .sub,.card .sub.few{display:-webkit-box;-webkit-line-clamp:3;font-size:15px;margin-top:8px}.acts{height:46px}
+.list{padding-top:calc(var(--st) + 16px)}.lead{display:flex;align-items:stretch}.lead img{width:40%;height:auto;max-height:210px;flex:none}.lead>div{flex:1}.lead h2.hook{font-size:20px}dialog{height:calc(100% - var(--st) - 8px)}.mid{justify-content:flex-start}}
 </style>
 </head>
 <body>
@@ -106,7 +150,9 @@ textarea{width:100%;min-height:92px;border:0;border-radius:12px;background:var(-
 <section id="explore" class="view list" hidden><div class="wrap"><h1>Explore</h1><input class="q" id="q" type="search" placeholder="Search facts" aria-label="Search facts" autocomplete="off"><div id="ex"></div></div></section>
 <section id="saved" class="view list" hidden><div class="wrap"><h1>Saved</h1><div id="sv"></div></div></section>
 <section id="you" class="view list" hidden><div class="wrap"><h1>Settings</h1><div id="st"></div></div></section>
+<aside id="pane" aria-label="Story"></aside>
 <nav aria-label="Sections">
+<span class="brand">Curio</span>
 <button data-v="today"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>Today</button>
 <button data-v="feed" aria-current="page"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M8 20h8"/></svg>Feed</button>
 <button data-v="explore"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Explore</button>

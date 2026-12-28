@@ -78,7 +78,7 @@ function saveBtn(f) {
 function toggle(f) {
   if (S.saved[f.id]) delete S.saved[f.id]; else { S.saved[f.id] = { t:Date.now(), r:0 }; like(f.c, .5); toast('Saved. It will come back tomorrow.'); }
   document.querySelectorAll(`[data-save="${f.id}"]`).forEach(b => { b.classList.toggle('on', !!S.saved[f.id]); b.setAttribute('aria-pressed', !!S.saved[f.id]); });
-  keep();
+  keep(); if (view === 'saved' && inPane()) { saved(); if (!S.saved[f.id]) dropHash(); route(); }
 }
 async function share(f) {
   const text = `Did you know? ${f.h}`;
@@ -104,54 +104,90 @@ const near = new IntersectionObserver(es => es.forEach(e => { // load a picture 
 let cur, since = 0;
 const watch = new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting) return; const now = Date.now(), f = e.target.f;
+  if (!f) { if (inPane() && view === 'feed') { dropHash(); blank('Take the guess first. The story opens after you answer.'); } return; }
   if (cur && cur !== f) { const s = (now - since) / 1000; if (s > 7 && s < 90) like(cur.c, .08); else if (s < 1.2) like(cur.c, -.03); }
-  cur = f; since = now; S.seen[f.id] = now; const d = new Date().toLocaleDateString('en-CA'); S.days[d] = (S.days[d] || 0) + 1; keep();
+  const moved = cur !== f; cur = f; since = now; if (inPane() && view === 'feed') { if (moved) dropHash(); follow(f); } S.seen[f.id] = now; const d = new Date().toLocaleDateString('en-CA'); S.days[d] = (S.days[d] || 0) + 1; keep();
   if (feed.lastElementChild && [...feed.children].indexOf(e.target) > feed.children.length - 5) fill(6);
 }), { root:feed, threshold:.6 });
 function fill(k) { if (asleep) return; for (; k--;) {
   if (night() && !filter && !bonus && n >= NIGHT_CARDS) { asleep = true; feed.append(goodnight()); return; }
   bonus = 0;
-  if (!filter && feed.children.length % 7 === 5 && !night() && Curio.quizCard) { const q = Curio.quizCard(); if (q) { feed.append(q); continue; } }
+  if (!filter && feed.children.length % 7 === 5 && !night() && Curio.quizCard) { const q = Curio.quizCard(); if (q) { feed.append(q); watch.observe(q); continue; } }
   const x = next(); if (!x) { if (!feed.children.length) feed.append(el('p', 'empty', el('b', '', 'Nothing to show'), 'Turn a topic back on in Settings.')); return; } shown.add(x[0].id); feed.append(card(...x)); } }
 function reset(c) {
-  filter = c; asleep = false; bonus = 0; shown.clear(); last = []; n = 0; cur = null; feed.replaceChildren(); feed.scrollTop = 0; fill(8);
+  anchor = null; filter = c; asleep = false; bonus = 0; shown.clear(); last = []; n = 0; cur = null; feed.replaceChildren(); feed.scrollTop = 0; fill(8);
   $('ttl').hidden = !!c; $('clear').hidden = !c; if (c) $('clear').replaceChildren(CATS[c], icon('x')), $('clear').setAttribute('aria-label', `Leave ${CATS[c]}, back to For You`);
 }
 $('clear').onclick = () => reset(null);
 addEventListener('keydown', e => {
-  if (feed.hidden || $('sheet').open || !cur || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (feed.hidden || $('sheet').open || $('play').open || e.target.closest?.('#pane') || !cur || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   const d = { ArrowDown:1, j:1, ArrowUp:-1, k:-1 }[e.key];
   if (d) { e.preventDefault(); feed.scrollBy({ top:d * feed.clientHeight, behavior:'smooth' }); }
   if (e.key === 's') toggle(cur); if (e.key === 'Enter' && e.target === feed) open(cur.id);
 });
 
+/* Keep the same card on screen when the window rotates or resizes. */
+let anchor = null, tall = 0;
+feed.addEventListener('scroll', () => { if (feed.clientHeight === tall) anchor = feed.children[Math.round(feed.scrollTop / (tall || 1))]; }, { passive:true });
+new ResizeObserver(() => { const h = feed.clientHeight; if (!h) return; if (tall && h !== tall && anchor?.isConnected) feed.scrollTop = anchor.offsetTop; tall = h; }).observe(feed);
+
 /* ---------- detail sheet; the URL hash is the route, so Back closes it and notifications can open it ---------- */
-let pushed = false;
-const open = id => { if (location.hash === '#f-' + id) return route(); if ($('sheet').open) history.replaceState(null, '', '#f-' + id), route(); else { pushed = true; location.hash = 'f-' + id; } };
-const close = () => { if (pushed) { pushed = false; history.back(); } else { history.replaceState(null, '', location.pathname + location.search); route(); } };
+/* On wide windows the same story element lives in a side pane next to the list; otherwise in the dialog. It is moved, never
+   rebuilt, so scroll position and half-written notes survive rotation and resizing. */
+const WIDE = matchMedia('(min-width: 840px) and (min-height: 480px)');
+let pushed = false, view = 'today', later;
+const hashId = () => (location.hash.match(/^#f-(\w+)$/) || [])[1];
+const paneView = () => WIDE.matches && (view === 'feed' || (view === 'saved' && !!$('sv').querySelector('[data-id]')) || (view === 'explore' && !!$('ex').querySelector('[data-id]')));
+const inPane = () => paneView() && !$('play').open;
+function place() {
+  const p = inPane(), home = p ? $('pane') : $('sheet'), sh = $('sh');
+  document.body.classList.toggle('pane', paneView()); document.body.dataset.view = view;
+  if (sh.parentNode !== home) { const y = sh.scrollTop; home.append(sh); sh.scrollTop = y; }
+  return p;
+}
+const dropHash = () => { if (hashId()) history.replaceState(null, '', location.pathname + location.search); };
+function open(id) {
+  const f = byId.get(id); if (!f) return; like(f.c, .25);
+  if (inPane() || $('sheet').open) { pushed = pushed && $('sheet').open; history.replaceState(null, '', '#f-' + id); route(); }
+  else if (hashId() === id) route(); else { pushed = true; location.hash = 'f-' + id; }
+}
+const close = () => { if (pushed) { pushed = false; history.back(); } else { dropHash(); route(); } };
 function route() {
   if (/^#(day|boss|guess)$/.test(location.hash)) { const m = location.hash.slice(1); history.replaceState(null, '', location.pathname + location.search); Curio.play?.(m); return; }
-  const f = byId.get((location.hash.match(/^#f-(\w+)$/) || [])[1]), d = $('sheet');
-  if (!f) { if (d.open) d.close(); return; }
-  render(f); if (!d.open) d.showModal(); $('sh').focus(); $('sh').scrollTop = 0;
+  const f = byId.get(hashId()), d = $('sheet'), p = place();
+  if (p || !f) { if (d.open) d.close(); }
+  if (!f) { if (p) idle(); return; }
+  if ($('sh').f !== f.id) render(f);
+  if (!p && !d.open) { d.showModal(); $('sh').focus(); }
 }
+/* The pane follows the card on screen, or the first item of a list, until you pick something yourself. */
+function idle() {
+  if (view === 'feed') { if (cur) follow(cur); return; }
+  const rows = [...$(view === 'saved' ? 'sv' : 'ex').querySelectorAll('[data-id]')];
+  if (rows.length && !rows.some(r => r.dataset.id === $('sh').f)) follow(byId.get(rows[0].dataset.id)); else mark();
+}
+const follow = f => { clearTimeout(later); later = setTimeout(() => { if (inPane() && !hashId() && f && $('sh').f !== f.id) render(f); }, 220); };
+const mark = () => document.querySelectorAll('.row[data-id]').forEach(r => r.dataset.id === $('sh').f && inPane() ? r.setAttribute('aria-current', 'true') : r.removeAttribute('aria-current'));
+const blank = t => { clearTimeout(later); $('sh').f = null; $('sh').replaceChildren(el('p', 'empty', t)); };
+WIDE.addEventListener('change', route);
 addEventListener('hashchange', route);
 $('sheet').addEventListener('cancel', e => { e.preventDefault(); close(); });
 $('sheet').onclick = e => { if (e.target === $('sheet')) close(); };
 const link = (href, a, b) => { const l = el('a', 'row', el('span', 'g', a, b && el('small', '', b)), el('span', 'x', icon('go'))); l.href = href; l.target = '_blank'; l.rel = 'noopener'; return l; };
+const whole = s => s.length < 419 ? s : s.slice(0, s.lastIndexOf('. ') + 1) || s + '…'; // long captions were cut to 420 characters
 async function render(f) {
   const sh = $('sh'), box = el('div', '', el('p', 'note', 'Loading…'));
   sh.replaceChildren(el('div', 'bar', saveBtn(f), el('b', '', CATS[f.c]), btn('t', '', close, 'Done')), el('h2', 'hook', f.h), box);
-  sh.f = f.id; S.seen[f.id] = Date.now(); like(f.c, .25);
-  let d; try { d = await more(f); } catch { box.replaceChildren(el('p', 'note', 'This part has not been downloaded yet. Connect to the internet and try again.')); return; }
+  sh.f = f.id; sh.classList.toggle('echo', f === cur); sh.scrollTop = 0; S.seen[f.id] = Date.now(); keep(); mark();
+  let d; try { d = await more(f); } catch { if (sh.f === f.id) sh.f = null; box.replaceChildren(el('p', 'note', 'This part has not been downloaded yet. Connect to the internet and try again.')); return; }
   if (sh.f !== f.id) return;
   const out = [];
-  if (f.i) try { const im = new Image(); im.src = await picture(f); im.width = f.i[2]; im.height = f.i[3]; im.alt = d.alt || ''; out.push(el('figure', '', im, d.cap && el('figcaption', '', d.cap))); } catch {}
+  if (f.i) try { const im = new Image(); im.src = await picture(f); im.width = f.i[2]; im.height = f.i[3]; im.alt = d.alt || ''; out.push(el('figure', 'main', im, d.cap && el('figcaption', '', whole(d.cap)))); } catch {}
   if (sh.f !== f.id) return;
   for (const b of d.x || [{ t:d.p }]) {
     if (b.h) out.push(el('h2', '', b.h));
     else if (b.i) { // reserve the space first, then fill in, so the text never jumps
-      const im = new Image(b.i[2], b.i[3]); im.alt = b.alt || ''; out.push(el('figure', '', im, b.cap && el('figcaption', '', b.cap)));
+      const im = new Image(b.i[2], b.i[3]); im.alt = b.alt || ''; out.push(el('figure', '', im, b.cap && el('figcaption', '', whole(b.cap))));
       picture(b).then(src => im.src = src, () => im.parentElement?.remove());
     } else { const at = b.t.indexOf(f.h), p = el('p', 't'); if (at < 0) p.append(b.t); else p.append(b.t.slice(0, at), el('strong', '', f.h), b.t.slice(at + f.h.length)); out.push(p); }
   }
@@ -168,19 +204,20 @@ async function render(f) {
 }
 
 /* ---------- lists ---------- */
-const row = f => btn('row', '', () => open(f.id), el('span', 'g', f.h, el('small', '', CATS[f.c])), el('span', 'x', icon('go')));
+const row = f => { const b = btn('row', '', () => open(f.id), el('span', 'g', f.h, el('small', '', CATS[f.c])), el('span', 'x', icon('go'))); b.dataset.id = f.id; return b; };
 function explore() {
   const q = $('q').value.trim().toLowerCase(), box = $('ex');
   if (q.length > 1) {
     const words = q.split(/\s+/), hit = F.filter(f => { const t = (f.h + ' ' + f.t).toLowerCase(); return words.every(w => t.includes(w)); });
-    box.replaceChildren(hit.length ? el('div', 'grp', ...hit.slice(0, 60).map(row)) : el('p', 'empty', el('b', '', 'No results'), 'Try a broader word.')); return;
+    box.replaceChildren(hit.length ? el('div', 'grp', ...hit.slice(0, 60).map(row)) : el('p', 'empty', el('b', '', 'No results'), 'Try a broader word.')); route(); return;
   }
   const map = Object.keys(CATS).map(c => { const l = F.filter(f => f.c === c); return { c, all:l.length, seen:l.filter(f => S.seen[f.id]).length, known:l.filter(f => S.quiz[f.id]?.box > 0).length }; }).filter(m => m.all);
   const gap = map.filter(m => m.c !== 'fresh' && !S.off.includes(m.c)).sort((a, b) => a.seen / a.all - b.seen / b.all)[0], total = map.reduce((t, m) => t + m.seen, 0);
-  box.replaceChildren(el('div', 'grp', ...map.map(m => {
+  box.replaceChildren(el('div', 'grp map', ...map.map(m => {
     const pc = m.seen / m.all * 100, bar = el('i', 'pbar', el('b')); bar.firstChild.style.width = Math.max(pc, m.seen ? 1.5 : 0) + '%';
     return btn('row', '', () => { reset(m.c); go('feed'); }, el('span', 'g', CATS[m.c], bar, el('small', '', `${m.seen} of ${m.all} read${m.known ? `, ${m.known} recalled` : ''}`)), el('span', 'd', pc && pc < 1 ? '<1%' : Math.round(pc) + '%'), el('span', 'x', icon('go'))); })),
     el('p', 'note', total > 9 && gap ? `Your biggest gap is ${CATS[gap.c].toLowerCase()}. Recalled means you answered a question about it correctly.` : 'Each topic fills in as you read. Your gaps will show up here.'));
+  if (view === 'explore') route();
 }
 $('q').oninput = explore;
 function saved() {
@@ -244,15 +281,18 @@ function settings() {
     const l = el('label', 'row', el('span', 'g', CATS[c]), i); l.htmlFor = i.id; return l; })));
   let armed = false; const rs = btn('row act', '', () => { if (!armed) { armed = true; rs.textContent = 'Tap again to reset'; return; } S.w = {}; S.hidden = {}; keep(); reset(null); settings(); toast('Recommendations reset'); }, 'Reset recommendations');
   out.push(el('h2', '', 'Feed'), el('div', 'grp', rs), el('p', 'note', 'The feed learns from what you open, save, linger on and skip. It stays on this device. One card in five ignores it, so you keep finding new things.'));
-  $('st').replaceChildren(...out);
+  const secs = []; for (const x of out) { if (x.tagName === 'H2' || !secs.length) secs.push(el('section')); secs.at(-1).append(x); }
+  $('st').replaceChildren(...secs);
 }
 function go(v) {
+  if (view !== v) dropHash(); view = v;
   for (const id of ['today', 'feed', 'explore', 'saved', 'you']) $(id).hidden = id !== v; $('top').hidden = v !== 'feed';
   document.querySelectorAll('nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  ({ explore, saved, you:settings, today:() => Curio.today?.() })[v]?.(); if (v === 'feed') feed.focus({ preventScroll:true });
+  ({ explore, saved, you:settings, today:() => Curio.today?.() })[v]?.(); route(); if (v === 'feed') feed.focus({ preventScroll:true });
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { if (b.dataset.v === 'feed' && !feed.hidden) reset(null); go(b.dataset.v); });
-$('sheet').addEventListener('close', () => { if (!$('saved').hidden) saved(); });
+$('sheet').addEventListener('close', () => { if (view === 'saved') { saved(); route(); } });
+$('play').addEventListener('close', () => route());
 
 /* ---------- shared with play.js ---------- */
 const Curio = window.Curio = { S, CATS, $, el, btn, icon, toast, keep, load, more, picture, open, saveBtn, like, night, reset, go, HARSH, roll, facts:() => F, get:id => byId.get(id) };
@@ -261,7 +301,7 @@ const Curio = window.Curio = { S, CATS, $, el, btn, icon, toast, keep, load, mor
 (async () => {
   try { F = await load('data/facts.json'); } catch { $('load').textContent = 'The facts could not load. Check your connection and reopen Curio.'; return; }
   try { F = F.concat((await load('data/fresh.json')).map(f => ({ ...f, c:'fresh', q:2 }))); } catch {}
-  byId = new Map(F.map(f => [f.id, f])); dusk(); reset(null); go('today'); Curio.ready?.(); route(); setInterval(dusk, 60000);
+  byId = new Map(F.map(f => [f.id, f])); dusk(); reset(null); go('today'); Curio.ready?.(); setInterval(dusk, 60000);
   if ('serviceWorker' in navigator) try {
     const r = await navigator.serviceWorker.register('sw.js'), offer = () => { if (r.waiting && navigator.serviceWorker.controller) $('upd').hidden = false; };
     offer(); r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', offer));

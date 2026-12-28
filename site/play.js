@@ -252,10 +252,11 @@ function home() {
   const lead = btn('lead', '', () => open(f.id), im, el('div', '', el('div', 'eye', night() ? 'Tonight’s discovery' : 'Today’s discovery'), el('h2', 'hook', f.h), el('span', 'go', 'Read the story')));
   const line = (a, b, fn) => btn('row', '', fn, el('span', 'g', a, el('small', '', b)), el('span', 'x', icon('go'))), s = S.qs, B = S.boss, sun = new Date().getDay() === 0;
   const due = Object.values(S.quiz).filter(q => !q.box && q.due < Date.now()).length;
-  $('td').replaceChildren(el('p', 'dt', new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' })), el('h1', '', night() ? 'Still up?' : 'Curio'), lead,
-    el('div', 'grp', line('Guess first', due ? `${due} you missed ${due === 1 ? 'is' : 'are'} ready again` : s.streak > 1 ? `${s.streak} right in a row` : 'Predict the answer, then see it', () => guess()),
-      line('Listen', 'Facts read aloud, hands-free', listen), line('On this day', 'What happened on this date', day), line('Surprise me', 'Something from a topic you rarely open', () => { allowShake(); surprise(); })),
-    el('h2', '', 'Go deeper'), el('div', 'grp', line('Rabbit hole', 'Follow one fact into the next', () => rabbit()), line('Real or fake', s.fn ? `Best run: ${s.fbest}` : 'Two versions, one is true', fake), line('Boss round', B.week === week() ? `This week’s best: ${B.score} of 17` : sun ? 'It’s Sunday. A new round is ready' : 'This week’s 15 questions', boss)),
+  const daily = el('div', 'grp', line('Guess first', due ? `${due} you missed ${due === 1 ? 'is' : 'are'} ready again` : s.streak > 1 ? `${s.streak} right in a row` : 'Predict the answer, then see it', () => guess()),
+    line('Listen', 'Facts read aloud, hands-free', listen), line('On this day', 'What happened on this date', day), line('Surprise me', 'Something from a topic you rarely open', () => { allowShake(); surprise(); }));
+  const deep = el('div', 'grp', line('Rabbit hole', 'Follow one fact into the next', () => rabbit()), line('Real or fake', s.fn ? `Best run: ${s.fbest}` : 'Two versions, one is true', fake), line('Boss round', B.week === week() ? `This week’s best: ${B.score} of 17` : sun ? 'It’s Sunday. A new round is ready' : 'This week’s 15 questions', boss));
+  $('td').replaceChildren(el('p', 'dt', new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' })), el('h1', '', night() ? 'Still up?' : 'Curio'),
+    el('div', 'tw', lead, el('div', 'tg', el('div', '', el('h2', 'first', 'Every day'), daily), el('div', '', el('h2', '', 'Go deeper'), deep))),
     s.conf.some(c => c[0] > 4) ? el('p', 'note', s.conf.map((c, i) => c[0] > 4 ? `When you say “${SURE[i].toLowerCase()}”, you are right ${Math.round(c[1] / c[0] * 100)}% of the time.` : '').filter(Boolean).join(' ')) : '');
 }
 Curio.today = home; Curio.play = m => ({ day, boss, guess:() => guess() })[m]();
