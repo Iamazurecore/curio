@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Curio</title>
-<meta name="claude:search" content="Curio is an endless, one-fact-per-screen learning feed. Swipe up through about 2,000 did-you-know facts on space, the human body, health, life, chemistry, physics, philosophy, history, the mind and cultures; tap one to read the textbook passage behind it, save it, or explore by topic. It also has guessing games, a weekly quiz, spoken facts, history for today's date and a rabbit hole that links one topic to the next. Plain white or black interface in the style of a phone's built-in apps. Like TikTok for learning, trivia, random facts.">
+<meta name="claude:search" content="Curio is an endless, one-fact-per-screen learning feed. Swipe up through about 2,200 did-you-know facts on AI, space, the human body, health, life, chemistry, physics, philosophy, history, the mind and cultures; tap one to read the textbook passage behind it, save it, or explore by topic. It also has guessing games, a weekly quiz, spoken facts, history for today's date and a rabbit hole that links one topic to the next. Plain white or black interface in the style of a phone's built-in apps. Like TikTok for learning, trivia, random facts.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
@@ -97,7 +97,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .sh h2{font-size:20px;letter-spacing:-.015em;margin:30px 0 10px}.sh .grp{background:var(--fill)}
 textarea{width:100%;min-height:92px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);padding:12px 14px;font:inherit;resize:vertical;display:block}
 #toast{position:fixed;left:50%;bottom:calc(var(--tab) + 16px);transform:translateX(-50%);background:light-dark(#1c1c1e,#f2f2f7);color:light-dark(#fff,#000);padding:9px 16px;border-radius:20px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;white-space:nowrap}#toast.on{opacity:1}
-#pane,.brand,.first{display:none}
+#pane,.brand,.first,.fs,.nx{display:none}
 .tg h2.first{display:none}
 
 /* ---------- layout by window size ----------
@@ -116,6 +116,10 @@ nav button{flex:none;width:100%;height:60px;border-radius:12px;gap:3px}
 .map{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;background:none;border-radius:0;overflow:visible}.map .row{background:var(--cell);border-radius:12px;padding:14px 16px}.map .row::before{display:none}
 dialog{margin:auto;max-width:680px;height:min(860px,calc(100% - 64px));border-radius:16px}#play{max-width:600px}.sh{padding-inline:28px}
 dialog[open]{animation-name:grow}@keyframes grow{from{transform:scale(.97);opacity:0}}
+/* full screen story */
+.fs{display:grid}
+body.full #sheet{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0}
+body.full .sh{padding:var(--st) 40px calc(60px + var(--sb))}body.full #sh>*{max-width:740px;margin-inline:auto}body.full #sh p.t{font-size:19px;line-height:1.6;margin-bottom:20px}body.full #sh .hook{font-size:36px;margin:12px auto 24px;display:block}body.full #sh figure img{max-height:62vh}
 #upd,#toast{left:calc((100vw + var(--nav) - var(--pw))/2);bottom:24px}}
 @media(min-width:840px) and (min-height:480px){
 .list .wrap{max-width:1080px}
@@ -123,10 +127,11 @@ dialog[open]{animation-name:grow}@keyframes grow{from{transform:scale(.97);opaci
 #st{columns:2;column-gap:24px}#st section{break-inside:avoid}#st section:first-child h2{margin-top:0}
 body.pane{--pw:calc((100vw - var(--nav))/2)}body.pane[data-view=saved],body.pane[data-view=explore]{--pw:calc(100vw - var(--nav) - 380px)}
 body.pane #pane{display:block;position:fixed;top:0;right:0;bottom:0;width:var(--pw);background:var(--bg);border-left:.5px solid var(--line)}
-#pane .sh{padding:var(--st) 32px 40px}#pane .sh>*{max-width:680px;margin-inline:auto}#pane .bar .t{visibility:hidden}#pane .hook{font-size:28px}
+#pane .sh{padding:var(--st) 32px 40px}#pane .sh>*{max-width:680px;margin-inline:auto}#pane .bar .t{display:none}#pane .hook{font-size:28px}
 body.pane .list .wrap{padding:0 16px}.row[aria-current=true]{background:var(--fill)}body.pane .list .row[aria-current=true]{background:light-dark(#dce9fb,#1f2f45)}body.night.pane .list .row[aria-current=true]{background:#3a2814}
 /* the card beside it already shows the headline; the picture stays, because diagrams need the larger size */
 body.pane[data-view=feed] #pane .echo>.hook{display:none}
+body.full.pane #pane{left:0;width:100vw;border:0;z-index:6}body.full.pane[data-view=feed] #pane .echo>.hook{display:block}body.full.pane[data-view=feed] #pane .nx{display:block;margin-top:28px}
 body.pane .card{padding-inline:28px}body.pane .card .hook{font-size:clamp(24px,2.5vw,34px)}body.pane .card .hook.l{font-size:clamp(20px,2vw,26px)}body.pane .card .more{visibility:hidden}}
 @media(min-width:1200px) and (min-height:480px){
 :root{--nav:calc(240px + env(safe-area-inset-left,0px))}

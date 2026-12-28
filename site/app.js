@@ -1,14 +1,17 @@
 /* Curio: a vertical feed of facts. Plain script, no dependencies, no build step. */
 {
-const CATS = { space:'Space', body:'Human body', health:'Health', life:'Life', chemistry:'Chemistry', physics:'Physics',
+const CATS = { ai:'AI', space:'Space', body:'Human body', health:'Health', life:'Life', chemistry:'Chemistry', physics:'Physics',
   philosophy:'Philosophy', history:'History', mind:'Mind', culture:'Cultures', fresh:'Fresh from Wikipedia' };
+const low = c => c === 'ai' ? 'AI' : CATS[c].toLowerCase(), label = f => f.c === 'ai' ? `AI · ${f.k}` : CATS[f.c];
+const inside = (f, key) => { const [c, k] = key.split('/'); return f.c === c && (!k || f.k === k); }, nameOf = key => key.split('/')[1] || CATS[key]; // "ai" or "ai/How AI works"
 const $ = id => document.getElementById(id);
 const DAY = 864e5, REVIEW = [1, 3, 7, 21, 60]; // days until a saved fact resurfaces
 const ICON = {
   save:'<svg viewBox="0 0 24 24"><path d="M6.5 4h11v16L12 15.8 6.5 20z"/></svg>',
   less:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg>',
   copy:'<svg viewBox="0 0 24 24"><path d="M12 15V4M8 7.5 12 3.5l4 4M6 11H5v9.5h14V11h-1"/></svg>',
-  go:'<svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>', x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
+  go:'<svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>', x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  grow:'<svg viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19 5l-6 6M10 19.5H4.5V14M5 19l6-6"/></svg>', shrink:'<svg viewBox="0 0 24 24"><path d="M19 10.5h-5.5V5M14 10l5.5-5.5M5 13.5h5.5V19M10 14l-5.5 5.5"/></svg>' };
 
 /* ---------- state ---------- */
 const KEY = 'curio.v1';
@@ -55,10 +58,11 @@ function next() {
     const due = Object.entries(S.saved).filter(([id, s]) => !shown.has(id) && byId.has(id) && Date.now() > s.t + REVIEW[Math.min(s.r, 4)] * DAY);
     if (due.length) { const [id, s] = due[0]; s.r++; s.t = Date.now(); keep(); return [byId.get(id), 'From your saved']; }
   }
-  let pool = F.filter(f => free(f) && (filter ? f.c === filter : !S.off.includes(f.c)));
+  let pool = F.filter(f => free(f) && (filter ? inside(f, filter) : !S.off.includes(f.c)));
   if (night() && !filter) { const calm = pool.filter(f => CALM.includes(f.c) && !HARSH.test(f.h + ' ' + (f.s || ''))); if (calm.length) pool = calm; }
   const unseen = pool.filter(f => !S.seen[f.id]); if (unseen.length) pool = unseen;
   if (!pool.length) { if (!shown.size) return null; shown.clear(); return next(); }
+  if (filter?.startsWith('ai')) return [pool[0]]; // the AI topics are a course: keep them in order
   if (!filter) {
     let cats = [...new Set(pool.map(f => f.c))];
     if (cats.length > 2) cats = cats.filter(c => !last.includes(c));
@@ -89,17 +93,17 @@ const size = s => s.length > 165 ? 'hook l' : s.length > 115 ? 'hook m' : 'hook'
 function card(f, tag) {
   const pic = f.i && el('div', 'pic'); 
   if (pic) { const r = f.i[2] / f.i[3]; pic.style.cssText = `aspect-ratio:${r};width:min(100%,${(r * (f.h.length > 115 ? 27 : 33)).toFixed(1)}vh)`; }
-  const body = el('div', 'body', pic, el('div', '', el('div', 'eye', `${tag || 'Did you know'} · ${CATS[f.c]}`), el('h2', size(f.h), f.h), f.s && el('p', f.i ? 'sub few' : 'sub', f.s)));
+  const body = el('div', 'body', pic, el('div', '', el('div', 'eye', `${tag || 'Did you know'} · ${label(f)}`), el('h2', size(f.h), f.h), f.s && el('p', f.i ? 'sub few' : 'sub', f.s)));
   body.onclick = () => open(f.id);
   const c = el('article', 'card', body, el('div', 'acts',
     btn('more', '', () => open(f.id), 'Read more'),
-    btn('ic', 'Show less like this', () => { S.hidden[f.id] = 1; like(f.c, -.4); toast(`Less ${CATS[f.c].toLowerCase()}`); c.nextElementSibling?.scrollIntoView({ behavior:'smooth' }); }, icon('less')),
+    btn('ic', 'Show less like this', () => { S.hidden[f.id] = 1; like(f.c, -.4); toast(`Less ${low(f.c)}`); c.nextElementSibling?.scrollIntoView({ behavior:'smooth' }); }, icon('less')),
     btn('ic', 'Share', () => share(f), icon('copy')), saveBtn(f)));
   c.f = f; c.pic = pic; watch.observe(c); near.observe(c); return c;
 }
 const near = new IntersectionObserver(es => es.forEach(e => { // load a picture just before it is needed
   if (!e.isIntersecting) return; near.unobserve(e.target); const { f, pic } = e.target;
-  if (pic) picture(f).then(src => { const im = new Image(); im.alt = ''; im.onload = () => im.classList.add('on'); im.src = src; pic.append(im); }, () => pic.remove());
+  if (pic) picture(f).then(src => { const im = new Image(); im.alt = ''; im.onload = () => im.classList.add('on'); im.onerror = () => pic.remove(); im.src = src; pic.append(im); }, () => pic.remove());
 }), { root:feed, rootMargin:'150% 0px' });
 let cur, since = 0;
 const watch = new IntersectionObserver(es => es.forEach(e => {
@@ -116,7 +120,7 @@ function fill(k) { if (asleep) return; for (; k--;) {
   const x = next(); if (!x) { if (!feed.children.length) feed.append(el('p', 'empty', el('b', '', 'Nothing to show'), 'Turn a topic back on in Settings.')); return; } shown.add(x[0].id); feed.append(card(...x)); } }
 function reset(c) {
   anchor = null; filter = c; asleep = false; bonus = 0; shown.clear(); last = []; n = 0; cur = null; feed.replaceChildren(); feed.scrollTop = 0; fill(8);
-  $('ttl').hidden = !!c; $('clear').hidden = !c; if (c) $('clear').replaceChildren(CATS[c], icon('x')), $('clear').setAttribute('aria-label', `Leave ${CATS[c]}, back to For You`);
+  $('ttl').hidden = !!c; $('clear').hidden = !c; if (c) $('clear').replaceChildren(nameOf(c), icon('x')), $('clear').setAttribute('aria-label', `Leave ${nameOf(c)}, back to For You`);
 }
 $('clear').onclick = () => reset(null);
 addEventListener('keydown', e => {
@@ -151,7 +155,7 @@ function open(id) {
   if (inPane() || $('sheet').open) { pushed = pushed && $('sheet').open; history.replaceState(null, '', '#f-' + id); route(); }
   else if (hashId() === id) route(); else { pushed = true; location.hash = 'f-' + id; }
 }
-const close = () => { if (pushed) { pushed = false; history.back(); } else { dropHash(); route(); } };
+const close = () => { setFull(false); if (pushed) { pushed = false; history.back(); } else { dropHash(); route(); } };
 function route() {
   if (/^#(day|boss|guess)$/.test(location.hash)) { const m = location.hash.slice(1); history.replaceState(null, '', location.pathname + location.search); Curio.play?.(m); return; }
   const f = byId.get(hashId()), d = $('sheet'), p = place();
@@ -171,20 +175,34 @@ const mark = () => document.querySelectorAll('.row[data-id]').forEach(r => r.dat
 const blank = t => { clearTimeout(later); $('sh').f = null; $('sh').replaceChildren(el('p', 'empty', t)); };
 WIDE.addEventListener('change', route);
 addEventListener('hashchange', route);
-$('sheet').addEventListener('cancel', e => { e.preventDefault(); close(); });
+$('sheet').addEventListener('cancel', e => { e.preventDefault(); isFull() ? setFull(false) : close(); });
 $('sheet').onclick = e => { if (e.target === $('sheet')) close(); };
 const link = (href, a, b) => { const l = el('a', 'row', el('span', 'g', a, b && el('small', '', b)), el('span', 'x', icon('go'))); l.href = href; l.target = '_blank'; l.rel = 'noopener'; return l; };
+/* Full screen reading, for any window that is wider than a phone. */
+const isFull = () => document.body.classList.contains('full');
+function full() { const b = btn('ic fs', isFull() ? 'Leave full screen' : 'Read in full screen', () => setFull(!isFull()), icon(isFull() ? 'shrink' : 'grow')); return b; }
+function setFull(on) {
+  if (on === isFull()) return; const sh = $('sh'), at = sh.scrollTop / Math.max(1, sh.scrollHeight - sh.clientHeight);
+  document.body.classList.toggle('full', on); sh.querySelector('.fs')?.replaceWith(full()); sh.scrollTop = at * (sh.scrollHeight - sh.clientHeight);
+}
+function nextStory() { // the feed is hidden behind a full-screen story, so move it on from here, past any quiz card
+  const now = [...feed.children].findIndex(c => c.f === cur); let c = feed.children[now + 1]; while (c && !c.f) c = c.nextElementSibling;
+  if (c) { dropHash(); c.scrollIntoView({ behavior:'instant' }); }
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && isFull() && !$('sheet').open) setFull(false); });
+
 const whole = s => s.length < 419 ? s : s.slice(0, s.lastIndexOf('. ') + 1) || s + '…'; // long captions were cut to 420 characters
 async function render(f) {
   const sh = $('sh'), box = el('div', '', el('p', 'note', 'Loading…'));
-  sh.replaceChildren(el('div', 'bar', saveBtn(f), el('b', '', CATS[f.c]), btn('t', '', close, 'Done')), el('h2', 'hook', f.h), box);
+  sh.replaceChildren(el('div', 'bar', saveBtn(f), el('b', '', CATS[f.c]), full(), btn('t', '', close, 'Done')), el('h2', 'hook', f.h), box);
   sh.f = f.id; sh.classList.toggle('echo', f === cur); sh.scrollTop = 0; S.seen[f.id] = Date.now(); keep(); mark();
   let d; try { d = await more(f); } catch { if (sh.f === f.id) sh.f = null; box.replaceChildren(el('p', 'note', 'This part has not been downloaded yet. Connect to the internet and try again.')); return; }
   if (sh.f !== f.id) return;
   const out = [];
-  if (f.i) try { const im = new Image(); im.src = await picture(f); im.width = f.i[2]; im.height = f.i[3]; im.alt = d.alt || ''; out.push(el('figure', 'main', im, d.cap && el('figcaption', '', whole(d.cap)))); } catch {}
+  if (f.i) try { const im = new Image(); im.onerror = () => im.parentElement?.remove(); im.src = await picture(f); im.width = f.i[2]; im.height = f.i[3]; im.alt = d.alt || ''; out.push(el('figure', 'main', im, d.cap && el('figcaption', '', whole(d.cap)))); } catch {}
   if (sh.f !== f.id) return;
-  for (const b of d.x || [{ t:d.p }]) {
+  const wiki = f.c === 'ai' && d.wk?.length ? [{ h:`Background: ${f.t.replace(/ \(.*\)$/, '')}` }, ...d.wk] : [];
+  for (const b of [...(d.x || [{ t:d.p }]), ...wiki]) {
     if (b.h) out.push(el('h2', '', b.h));
     else if (b.i) { // reserve the space first, then fill in, so the text never jumps
       const im = new Image(b.i[2], b.i[3]); im.alt = b.alt || ''; out.push(el('figure', '', im, b.cap && el('figcaption', '', whole(b.cap))));
@@ -195,16 +213,20 @@ async function render(f) {
   note.oninput = () => { if (note.value.trim()) S.notes[f.id] = note.value; else delete S.notes[f.id]; keep(); };
   out.push(note);
   if (f.c !== 'fresh') {
-    const rel = F.filter(x => x.c === f.c && x.k === f.k && x.id !== f.id).sort((a, b) => (b.t === f.t) - (a.t === f.t) || !!b.i - !!a.i).slice(0, 6);
+    const part = F.filter(x => x.c === f.c && x.k === f.k), here = part.indexOf(f);
+    const rel = f.c === 'ai' ? [...part.slice(here + 1), ...part.slice(0, here)].slice(0, 6) : part.filter(x => x.id !== f.id).sort((a, b) => (b.t === f.t) - (a.t === f.t) || !!b.i - !!a.i).slice(0, 6);
     if (rel.length) out.push(el('h2', '', 'Keep going'), el('div', 'grp', ...rel.map(row)));
-    out.push(el('h2', '', 'Source'), el('div', 'grp', link(d.u, d.s, `${d.b}, OpenStax`), link('https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(f.t), 'Look it up on Wikipedia', f.t)),
+    if (f.c === 'ai') out.push(el('h2', '', 'Source'), el('div', 'grp', d.src && link(d.src[0], d.src[1]), d.u && link(d.u, f.t, 'Wikipedia, CC BY-SA 4.0')),
+      el('p', 'note', `The opening was written for Curio in December 2026 by Claude, an AI made by Anthropic${wiki.length ? '. The background is from Wikipedia' : ''}. AI moves fast, so check anything you plan to rely on.`));
+    else out.push(el('h2', '', 'Source'), el('div', 'grp', link(d.u, d.s, `${d.b}, OpenStax`), link('https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(f.t), 'Look it up on Wikipedia', f.t)),
       el('p', 'note', 'Text and figure from OpenStax, free at openstax.org, under CC BY-NC-SA 4.0 (Physics: CC BY 4.0). Figures quoted for recent years can go out of date.'));
   } else out.push(el('h2', '', 'Source'), el('div', 'grp', link(f.u, f.t, 'Wikipedia, CC BY-SA 4.0')));
+  const nx = btn('cta nx', '', nextStory, 'Next fact'); out.push(nx);
   if (sh.f === f.id) box.replaceChildren(...out);
 }
 
 /* ---------- lists ---------- */
-const row = f => { const b = btn('row', '', () => open(f.id), el('span', 'g', f.h, el('small', '', CATS[f.c])), el('span', 'x', icon('go'))); b.dataset.id = f.id; return b; };
+const row = f => { const b = btn('row', '', () => open(f.id), el('span', 'g', f.h, el('small', '', label(f))), el('span', 'x', icon('go'))); b.dataset.id = f.id; return b; };
 function explore() {
   const q = $('q').value.trim().toLowerCase(), box = $('ex');
   if (q.length > 1) {
@@ -213,10 +235,13 @@ function explore() {
   }
   const map = Object.keys(CATS).map(c => { const l = F.filter(f => f.c === c); return { c, all:l.length, seen:l.filter(f => S.seen[f.id]).length, known:l.filter(f => S.quiz[f.id]?.box > 0).length }; }).filter(m => m.all);
   const gap = map.filter(m => m.c !== 'fresh' && !S.off.includes(m.c)).sort((a, b) => a.seen / a.all - b.seen / b.all)[0], total = map.reduce((t, m) => t + m.seen, 0);
+  const course = [...new Set(F.filter(f => f.c === 'ai').map(f => f.k))].map(k => { const l = F.filter(f => f.c === 'ai' && f.k === k), n = l.filter(f => S.seen[f.id]).length;
+    return btn('row', '', () => { reset('ai/' + k); go('feed'); }, el('span', 'g', k, el('small', '', `${n} of ${l.length} read`)), el('span', 'x', icon('go'))); });
   box.replaceChildren(el('div', 'grp map', ...map.map(m => {
     const pc = m.seen / m.all * 100, bar = el('i', 'pbar', el('b')); bar.firstChild.style.width = Math.max(pc, m.seen ? 1.5 : 0) + '%';
     return btn('row', '', () => { reset(m.c); go('feed'); }, el('span', 'g', CATS[m.c], bar, el('small', '', `${m.seen} of ${m.all} read${m.known ? `, ${m.known} recalled` : ''}`)), el('span', 'd', pc && pc < 1 ? '<1%' : Math.round(pc) + '%'), el('span', 'x', icon('go'))); })),
-    el('p', 'note', total > 9 && gap ? `Your biggest gap is ${CATS[gap.c].toLowerCase()}. Recalled means you answered a question about it correctly.` : 'Each topic fills in as you read. Your gaps will show up here.'));
+    el('p', 'note', total > 9 && gap ? `Your biggest gap is ${low(gap.c)}. Recalled means you answered a question about it correctly.` : 'Each topic fills in as you read. Your gaps will show up here.'),
+    course.length ? el('h2', '', 'Learn AI, part by part') : '', course.length ? el('div', 'grp map', ...course) : '');
   if (view === 'explore') route();
 }
 $('q').oninput = explore;
@@ -285,7 +310,7 @@ function settings() {
   $('st').replaceChildren(...secs);
 }
 function go(v) {
-  if (view !== v) dropHash(); view = v;
+  if (view !== v) dropHash(); view = v; setFull(false);
   for (const id of ['today', 'feed', 'explore', 'saved', 'you']) $(id).hidden = id !== v; $('top').hidden = v !== 'feed';
   document.querySelectorAll('nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   ({ explore, saved, you:settings, today:() => Curio.today?.() })[v]?.(); route(); if (v === 'feed') feed.focus({ preventScroll:true });
@@ -295,7 +320,7 @@ $('sheet').addEventListener('close', () => { if (view === 'saved') { saved(); ro
 $('play').addEventListener('close', () => route());
 
 /* ---------- shared with play.js ---------- */
-const Curio = window.Curio = { S, CATS, $, el, btn, icon, toast, keep, load, more, picture, open, saveBtn, like, night, reset, go, HARSH, roll, facts:() => F, get:id => byId.get(id) };
+const Curio = window.Curio = { S, CATS, low, label, $, el, btn, icon, toast, keep, load, more, picture, open, saveBtn, like, night, reset, go, HARSH, roll, facts:() => F, get:id => byId.get(id) };
 
 /* ---------- start ---------- */
 (async () => {

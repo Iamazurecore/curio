@@ -16,11 +16,14 @@ jobs:
       - name: Fetch today's facts
         run: node scripts/update.mjs
         continue-on-error: true
+      - name: Add background to AI topics
+        run: node scripts/enrich-ai.mjs
+        continue-on-error: true
       - name: Save them
         run: |
-          git add site/data/fresh.json
+          git add site/data site/text
           git diff --cached --quiet && exit 0
-          git -c user.name=curio -c user.email=curio@users.noreply.github.com commit -m "Add today's facts"
+          git -c user.name=curio -c user.email=curio@users.noreply.github.com commit -m "Add new facts"
           git pull --rebase && git push
       - name: Fingerprint the app, so phones offer the update only when it really changed
         run: sed -i "s/curio-shell-dev/curio-shell-$(cat site/index.html site/app.js site/play.js site/data/facts.json site/data/quiz.json | sha1sum | cut -c1-10)/" site/sw.js

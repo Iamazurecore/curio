@@ -31,10 +31,14 @@ Notification times are in `.github/workflows/notify.yml`, in UTC. GitHub can run
 
 `site/app.js` holds the feed, reading sheet, lists and settings. `site/play.js` holds Today and every mode. Quiz questions, rabbit-hole links and dated events are built by `tools/games.py`; the hand-written questions are in `tools/questions.txt`, one per line: `start of the fact|question|answer|unit|low|high`, or `start of the fact|question|right*;wrong;wrong;wrong`.
 
+## AI topics
+
+The 200 topics are in `tools/ai.txt`, one per line: `fact|explanation|something to try|Wikipedia page`, with an optional `|source link|source name`. A `*` marks the best ones and `# ` starts a part. After editing, run `tools/ai_build.py` and `tools/games.py`; the publish workflow then fetches the background text and picture for anything new.
+
 ## Layout
 
 One set of screens, arranged by window size, not by device. The rules are in the "layout by window size" block at the end of the styles in `site/index.html`: phone under 600 wide (or under 480 tall), side rail from 600, story beside the list from 840, labelled sidebar from 1200. `WIDE` in `site/app.js` must match the 840 x 480 line.
 
 ## Licence of the content
 
-Facts, passages and figures are from OpenStax textbooks (openstax.org): CC BY-NC-SA 4.0, except Physics, CC BY 4.0. Sentences were selected by script and are unedited apart from removed citations. Where a passage had no figure of its own, one was matched from the same chapter by its caption. Fresh facts are from Wikipedia, CC BY-SA 4.0. Non-commercial use only: do not sell this or run ads on it.
+Facts, passages and figures are from OpenStax textbooks (openstax.org): CC BY-NC-SA 4.0, except Physics, CC BY 4.0. Sentences were selected by script and are unedited apart from removed citations. Where a passage had no figure of its own, one was matched from the same chapter by its caption. Fresh facts, and the background sections of the AI topics, are from Wikipedia, CC BY-SA 4.0. The AI topics themselves were written by Claude in December 2026. Non-commercial use only: do not sell this or run ads on it.

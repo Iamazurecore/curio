@@ -57,3 +57,27 @@ With a diameter of only|How long can a neutron star take to spin once?|A fractio
 The most famous of all Africa|What is Africa’s most famous tropical savanna?|The Serengeti*;The Kalahari;The Sahel;The Okavango
 The Haitian Revolution|Where did an uprising of enslaved people first win national independence?|Haiti*;Jamaica;Cuba;Brazil
 Although dispersion forces|Which animal hangs from walls using very weak dispersion forces?|Gecko*;Spider;Tree frog;Bat
+A chatbot can invent a book|In 2023, why were two New York lawyers fined over ChatGPT?|It invented court cases*;It leaked a client’s name;It missed a deadline;It wrote to the judge
+Break a big job into steps|If each step is right 95% of the time, how often are ten steps in a row all right?|60|%|5|100
+One 2017 paper gave us|What does the T in ChatGPT stand for?|Transformer*;Training;Text;Turing
+AI does not read letters|What does an AI model read instead of letters or words?|Tokens*;Pixels;Syllables;Phonemes
+The chips that power AI|What were the chips that now power AI originally built for?|Video games*;Weather forecasts;Phone calls;Space missions
+Most chatbots do not learn|How does a chatbot usually remember your name next week?|The app saved a note*;It retrained overnight;It recognised your voice;It guessed
+In 1966 a program with no|What was the 1966 program that people confided in?|ELIZA*;Deep Blue;Siri;Watson
+Image generators start with|What does an image generator start from?|Pure noise*;A blank page;A pencil sketch;A stock photo
+Convolutional networks were inspired|Which animal’s vision inspired convolutional networks?|Cat*;Owl;Frog;Octopus
+What is easy for you is hard for AI|Which of these is still hardest for machines?|Folding laundry*;Playing chess;Sorting numbers;Spotting spam
+AI support helped doctors in Sweden|How many more breast cancers did AI-supported screening find in Sweden?|29|%|0|100
+AI found a new kind of antibiotic|Halicin, an antibiotic found by AI, was first developed for what?|Diabetes*;Malaria;Headaches;Hair loss
+An AI predicted the shape of over 200|How many protein shapes has AlphaFold predicted?|200|million|1|500
+In 2016 an AI played a Go move|How likely did AlphaGo think a human was to play Move 37?|1 in 10,000*;1 in 10;1 in 100;1 in a billion
+AI weather models can forecast|How long does GraphCast need for a ten-day world forecast?|About a minute*;About an hour;Half a day;Three days
+AI read words inside a scroll|Which disaster buried the scrolls that AI helped to read?|Vesuvius*;Krakatoa;The Lisbon earthquake;Noah’s flood
+In 2026 AI produced a proof|For how long had the Riemann hypothesis gone unproved?|167|years|10|400
+An AI beat a 56-year-old record|AlphaEvolve cut a famous matrix method from 49 multiplications to how many?|48*;40;32;24
+AI helped rebuild the missing words|Historians alone restored 25% of the damaged Greek text correctly. With AI?|72|%|25|100
+The length of task that AI agents|About how often does the length of task AI agents can finish double?|110|days|10|1000
+Tell a machine to maximise something|What did an AI boat racer do to win more points?|Circled forever*;Sank its rivals;Took a shortcut;Refused to start
+A deepfake video call helped steal|How much did one deepfake video call help steal in 2024?|25|million dollars|1|100
+AI uses real electricity|What share of the world’s electricity did data centres use in 2024?|1.5|%|0|20
+Tiny changes you cannot see|After invisible changes, an AI was sure a panda was a what?|Gibbon*;Toaster;Penguin;Teddy bear

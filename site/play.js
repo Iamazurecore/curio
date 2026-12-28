@@ -1,6 +1,6 @@
 /* Curio: the Today screen and the modes that open from it. Uses the helpers app.js shares as window.Curio. */
 {
-const { S, CATS, $, el, btn, icon, toast, keep, load, more, picture, open, saveBtn, like, night, HARSH, roll, facts, get } = Curio;
+const { S, CATS, low, label, $, el, btn, icon, toast, keep, load, more, picture, open, saveBtn, like, night, HARSH, roll, facts, get } = Curio;
 const dlg = $('play'), box = $('pl'), DAY = 864e5;
 const today = () => new Date().toLocaleDateString('en-CA');
 const pick = l => l[Math.random() * l.length | 0], mix = l => { l = [...l]; for (let i = l.length; i > 1;) { const j = Math.random() * i-- | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
@@ -12,7 +12,7 @@ let Q = [], LINKS = new Map(), leave = null, run = 0; // run changes whenever a 
 const start = title => { S.days[today()] ||= 1; keep(); leave?.(); leave = null; run++; $('pt').textContent = title; if (!dlg.open) dlg.showModal(); $('ps').focus(); return run; };
 $('px').onclick = () => dlg.close();
 dlg.addEventListener('close', () => { leave?.(); leave = null; run++; box.replaceChildren(); if (!$('today').hidden) home(); });
-const pic = (f, cls = '') => { if (!f.i) return null; const d = el('div', 'pic ' + cls), r = f.i[2] / f.i[3]; d.style.cssText = `aspect-ratio:${r};width:min(100%,${(r * 28).toFixed(1)}vh)`; picture(f).then(s => { const i = new Image(); i.alt = ''; i.onload = () => i.classList.add('on'); i.src = s; d.append(i); }, () => d.remove()); return d; };
+const pic = (f, cls = '') => { if (!f.i) return null; const d = el('div', 'pic ' + cls), r = f.i[2] / f.i[3]; d.style.cssText = `aspect-ratio:${r};width:min(100%,${(r * 28).toFixed(1)}vh)`; picture(f).then(s => { const i = new Image(); i.alt = ''; i.onload = () => i.classList.add('on'); i.onerror = () => d.remove(); i.src = s; d.append(i); }, () => d.remove()); return d; };
 
 /* ---------- questions ---------- */
 const LEVELS = ['Easy', 'Curious', 'Mind-blowing'], SURE = ['Guessing', 'Fairly sure', 'Certain'];
@@ -156,7 +156,7 @@ function rabbit(from) {
     const doors = (LINKS.get(f.id) || []).map(([id, w]) => [get(id), w]).filter(([g]) => g && !been.has(g.id));
     if (doors.length < 2) { const g = pick(facts().filter(x => LINKS.has(x.id) && !been.has(x.id) && x.c !== f.c && x.q)); if (g) doors.push([g, null]); }
     show(mid(pic(f), el('div', '', el('div', 'eye', `Step ${path.length} · ${CATS[f.c]}`), el('h2', size(f.h), f.h), f.s && el('p', 'sub few', f.s), btn('more act', '', () => open(f.id), 'Read the story')),
-      el('div', '', el('div', 'lbl', 'Where next?'), el('div', 'opts', ...doors.map(([g, w]) => btn('opt', '', () => step(g, w), w ? `${w[0].toUpperCase() + w.slice(1)}, into ${CATS[g.c].toLowerCase()}` : `A leap into ${CATS[g.c].toLowerCase()}`))))),
+      el('div', '', el('div', 'lbl', 'Where next?'), el('div', 'opts', ...doors.map(([g, w]) => btn('opt', '', () => step(g, w), w ? `${w[0].toUpperCase() + w.slice(1)}, into ${low(g.c)}` : `A leap into ${low(g.c)}`))))),
       path.length > 1 ? ctas(cta('Climb out', () => end(), true)) : null);
   };
   const end = () => show(el('div', '', el('div', 'eye', `${path.length} steps · ${new Set(path.map(p => p.f.c)).size} topics`), el('h2', 'hook', 'Look where your curiosity took you.')),
@@ -248,7 +248,7 @@ Curio.eventRow = (k, e, again) => { const r = el('div', 'row', el('span', 'g', e
 /* ---------- today ---------- */
 function home() {
   if (!facts().length) return; const d = today(), best = facts().filter(f => f.q === 2 && f.i && !HARSH.test(f.h)), f = best[[...d].reduce((a, c) => (a * 31 + c.charCodeAt()) >>> 0, 7) % best.length];
-  const im = new Image(); im.alt = ''; picture(f).then(s => im.src = s, () => im.remove());
+  const im = new Image(); im.alt = ''; im.onerror = () => im.remove(); picture(f).then(s => im.src = s, () => im.remove());
   const lead = btn('lead', '', () => open(f.id), im, el('div', '', el('div', 'eye', night() ? 'Tonight’s discovery' : 'Today’s discovery'), el('h2', 'hook', f.h), el('span', 'go', 'Read the story')));
   const line = (a, b, fn) => btn('row', '', fn, el('span', 'g', a, el('small', '', b)), el('span', 'x', icon('go'))), s = S.qs, B = S.boss, sun = new Date().getDay() === 0;
   const due = Object.values(S.quiz).filter(q => !q.box && q.due < Date.now()).length;
