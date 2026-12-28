@@ -12,7 +12,7 @@ const ICON = {
 
 /* ---------- state ---------- */
 const KEY = 'curio.v1';
-const S = { seen:{}, saved:{}, hidden:{}, w:{}, off:[], notes:{}, days:{}, quiz:{}, qs:{ n:0, ok:0, streak:0, best:0, day:{}, conf:[[0,0],[0,0],[0,0]], fn:0, fok:0, fs:0, fbest:0 }, events:{}, boss:{}, diff:1, night:true, push:{} };
+const S = { seen:{}, saved:{}, hidden:{}, w:{}, off:[], notes:{}, days:{}, quiz:{}, qs:{ n:0, ok:0, streak:0, best:0, day:{}, conf:[[0,0],[0,0],[0,0]], fn:0, fok:0, fs:0, fbest:0 }, events:{}, boss:{}, diff:1, night:true, push:{}, quiet:[21, 8] };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 let timer; const flush = () => { clearTimeout(timer); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const keep = () => { clearTimeout(timer); timer = setTimeout(flush, 300); };
@@ -205,7 +205,7 @@ async function pushCode() { // makes the sender key on this device; one code hol
     localStorage.setItem('curio.push', JSON.stringify(k)); await (await reg.pushManager.getSubscription())?.unsubscribe();
   }
   const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:un64(k.pub) });
-  return JSON.stringify({ ...k, sub, want:S.push });
+  return JSON.stringify({ ...k, sub, want:S.push, tz:Intl.DateTimeFormat().resolvedOptions().timeZone, quiet:S.quiet });
 }
 const TYPES = { facts:['Did you know?', 'A fact in the morning, at lunch and in the evening'], day:['On this day', 'Replaces the morning fact'], boss:['Boss round', 'Sunday evening, when a new one is ready'] };
 async function want(type, on) {
@@ -227,9 +227,12 @@ function settings() {
   if (!pushOk()) out.push(el('div', 'grp', el('div', 'row', el('span', 'g', 'Not available here'))), el('p', 'note', 'Notifications need the installed app: open Curio from its own web address, add it to your Home Screen, then open it from there.'));
   else if (Notification.permission === 'denied') out.push(el('div', 'grp', el('div', 'row', el('span', 'g', 'Blocked'))), el('p', 'note', 'Curio cannot ask again. Allow notifications for Curio in your phone’s Settings, then come back.'));
   else {
-    out.push(el('div', 'grp', ...Object.entries(TYPES).map(([k, [a, b]]) => toggleRow('n-' + k, a, b, S.push[k], on => want(k, on))),
-      ...(code ? [btn('row act', '', test, 'Send a test'), btn('row act', '', () => navigator.clipboard.writeText(code).then(() => toast('Code copied'), () => toast('Could not copy')), 'Copy my notification code'), btn('row act', '', stop, 'Turn all off')] : [])),
-      el('p', 'note', code ? 'Save the code on GitHub as a repository secret named PUSH (Settings, Secrets and variables, Actions). Copy it again whenever you change these switches. Treat it like a password.' : 'Never more than three a day, and none at night.'));
+    const any = Object.values(S.push).some(Boolean), hour = (id, k, label) => { const s = el('select', 'yr', ...Array.from({ length:24 }, (_, h) => { const o = el('option', '', String(h).padStart(2, '0') + ':00'); o.value = h; return o; })); s.id = id; s.setAttribute('aria-label', label); s.value = S.quiet[k]; s.onchange = async () => { S.quiet[k] = +s.value; keep(); if (code) { code = await pushCode(); toast('Copy your new code to GitHub'); } }; return s; };
+    out.push(el('div', 'grp', toggleRow('n-all', 'Allow notifications', any ? `On for this device` : 'Your phone will ask you to confirm', any, on => on ? want('facts', true) : stop())));
+    if (any) out.push(el('div', 'grp gap', ...Object.entries(TYPES).map(([k, [a, b]]) => toggleRow('n-' + k, a, b, S.push[k], on => want(k, on))),
+      ...(code ? [btn('row act', '', test, 'Send a test'), btn('row act', '', () => navigator.clipboard.writeText(code).then(() => toast('Code copied'), () => toast('Could not copy')), 'Copy my notification code'), el('div', 'row', el('span', 'g', 'Quiet from'), hour('qa', 0, 'Quiet from')), el('div', 'row', el('span', 'g', 'Until'), hour('qb', 1, 'Quiet until'))] : [])));
+    out.push(
+      el('p', 'note', code ? 'Save the code on GitHub as a repository secret named PUSH (Settings, Secrets and variables, Actions). Copy it again whenever you change these switches. Treat it like a password.' : 'A fact in the morning, at lunch and in the evening. Never more than three a day, and none in your quiet hours.'));
   }
   if (reg && !installed()) out.push(el('h2', '', 'Install'), el('div', 'grp', installer ? btn('row act', '', async () => { installer.prompt(); await installer.userChoice; installer = null; settings(); }, 'Install Curio') : el('div', 'row', el('span', 'g', 'Add to Home Screen', el('small', '', 'On iPhone: tap Share in Safari, then Add to Home Screen.')))));
   const by = el('input', 'yr'); by.type = 'number'; by.inputMode = 'numeric'; by.id = 'birth'; by.placeholder = 'Year'; by.value = S.birth || ''; by.onchange = () => { const y = +by.value; S.birth = y > 1900 && y <= new Date().getFullYear() ? y : 0; by.value = S.birth || ''; keep(); };

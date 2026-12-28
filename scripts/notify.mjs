@@ -6,13 +6,16 @@ let P; try { P = JSON.parse(process.env.PUSH); } catch { console.error('The PUSH
 const read = async n => JSON.parse(await readFile(new URL(`../site/data/${n}.json`, import.meta.url), 'utf8'));
 const facts = (await read('facts')).filter(f => f.q === 2), fresh = await read('fresh');
 const now = new Date(), slot = Math.floor(now / 288e5); // three slots a day
-const want = P.want || { facts: true }, hour = now.getUTCHours(), evening = hour >= 16, morning = hour < 11;
+// Local time from the phone's time zone, so clock changes need no edits.
+const local = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: P.tz || 'Europe/London', hourCycle: 'h23', hour: 'numeric', day: '2-digit', month: '2-digit', weekday: 'short' }).formatToParts(now).map(p => [p.type, p.value]));
+const want = P.want || { facts: true }, hour = +local.hour, evening = hour >= 16, morning = hour < 12, [qa, qb] = P.quiet || [21, 8];
+if (!process.env.FORCE && qa !== qb && (qa > qb ? hour >= qa || hour < qb : hour >= qa && hour < qb)) { console.log('Quiet hours: nothing sent.'); process.exit(0); }
 // Step through the best facts; a stride coprime to the length visits them all before repeating.
 const gcd = (a, b) => b ? gcd(b, a % b) : a; let stride = 61; while (gcd(stride, facts.length) > 1) stride++;
 let note = null;
-if (evening && now.getUTCDay() === 0 && want.boss) note = { title: 'Boss round', body: 'This week’s 15 questions are ready. How much did you keep?', path: './#boss', tag: 'boss' };
+if (evening && local.weekday === 'Sun' && want.boss) note = { title: 'Boss round', body: 'This week’s 15 questions are ready. How much did you keep?', path: './#boss', tag: 'boss' };
 if (!note && morning && want.day) {
-  const mm = String(now.getUTCMonth() + 1).padStart(2, '0'), dd = String(now.getUTCDate()).padStart(2, '0');
+  const mm = local.month, dd = local.day;
   const j = await fetch(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/${mm}/${dd}`, { headers: { 'user-agent': 'Curio personal learning app' } }).then(r => r.ok ? r.json() : null).catch(() => null);
   const e = j?.selected?.[0]; if (e) note = { title: `On this day in ${e.year}`, body: e.text, path: './#day', tag: 'day' };
 }

@@ -1,6 +1,6 @@
 name: Did you know
 on:
-  schedule: [{ cron: "17 8,13,19 * * *" }]   # UTC
+  schedule: [{ cron: "17 8,13,19 * * *" }]   # UTC; quiet hours use the phone's own time zone
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
@@ -12,4 +12,4 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --omit=dev --no-audit --no-fund
       - run: node scripts/notify.mjs
-        env: { PUSH: "${{ secrets.PUSH }}" }
+        env: { PUSH: "${{ secrets.PUSH }}", FORCE: "${{ github.event_name == 'workflow_dispatch' && '1' || '' }}" }
