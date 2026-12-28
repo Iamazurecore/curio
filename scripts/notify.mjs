@@ -17,7 +17,8 @@ if (evening && local.weekday === 'Sun' && want.boss) note = { title: 'Boss round
 if (!note && morning && want.day) {
   const mm = local.month, dd = local.day;
   const j = await fetch(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/${mm}/${dd}`, { headers: { 'user-agent': 'Curio personal learning app' } }).then(r => r.ok ? r.json() : null).catch(() => null);
-  const e = j?.selected?.[0]; if (e) note = { title: `On this day in ${e.year}`, body: e.text, path: './#day', tag: 'day' };
+  const grave = /\b(war|battle|kill\w*|die[sd]?|deaths?|murder\w*|bomb\w*|attack\w*|crash\w*|disaster|earthquake|massacre|execut\w*|assassinat\w*|deport\w*|protests?|genocide)\b/i;
+  const e = j?.selected?.find(e => !grave.test(e.text)); if (e) note = { title: `On this day in ${e.year}`, body: e.text, path: './#day', tag: 'day' };
 }
 if (!note && want.facts) { const f = evening && fresh.length ? fresh[slot % Math.min(8, fresh.length)] : facts[slot * stride % facts.length]; note = { title: 'Did you know?', body: f.h, path: `./#f-${f.id}`, tag: 'fact' }; }
 if (!note) { console.log('Nothing switched on for this time of day.'); process.exit(0); }
