@@ -17,6 +17,7 @@ jobs:
         run: node scripts/update.mjs
         continue-on-error: true
       - name: Add background to AI topics
+        timeout-minutes: 12
         run: node scripts/enrich-ai.mjs
         continue-on-error: true
       - name: Save them

@@ -11,7 +11,7 @@ self.addEventListener('fetch', e => {
   const path = u.pathname.slice(base.length), media = /^(pics|text)\//.test(path);
   e.respondWith((async () => {
     const c = await caches.open(media ? MEDIA : V), hit = await c.match(e.request, { ignoreSearch:true });
-    if (hit && path !== 'data/fresh.json') return hit;
+    if (hit && path !== 'data/fresh.json' && !path.startsWith('text/ai-')) return hit;
     const net = fetch(e.request).then(r => { if (r.ok && (media || hit)) c.put(e.request, r.clone()); return r; });
     if (hit) { e.waitUntil(net.catch(() => {})); return hit; } // new daily facts arrive in the background
     try { return await net; } catch (err) { if (e.request.mode === 'navigate') return (await c.match('index.html')) || Response.error(); throw err; }
