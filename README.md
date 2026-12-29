@@ -25,11 +25,15 @@ An endless feed of facts, one per screen. Plain HTML, CSS and JavaScript with no
 - By hand: add an entry to `site/data/fresh.json` with `id` (any unique letters and digits), `h` (the fact), `t` (title), `x` (the longer text, a list such as `[{"t": "First paragraph"}, {"h": "Heading"}, {"t": "More"}]`) and `u` (source link), then push.
 - More textbooks: add a book to `BOOKS` in `tools/extract.py`, then run extract, select_facts, enrich and pack. `SRC` at the top is where the OpenStax repositories are cloned.
 
-Notification times are in `.github/workflows/notify.yml`, in UTC. GitHub can run them some minutes late, and pauses schedules in repositories with no activity for 60 days; the daily update normally prevents that. The publish workflow stamps `site/sw.js` by itself, so phones offer an update when the app changes. Raise `MEDIA` there if you rebuild `text/` or `pics/`.
+Notification times are in `.github/workflows/notify.yml`, in UTC. GitHub can run them some minutes late, and pauses schedules in repositories with no activity for 60 days; the daily update normally prevents that. The publish workflow stamps `site/sw.js` by itself, so phones offer an update when the app changes.
 
 ## Games and modes
 
 `site/app.js` holds the feed, reading sheet, lists and settings. `site/play.js` holds Today and every mode. Quiz questions, rabbit-hole links and dated events are built by `tools/games.py`; the hand-written questions are in `tools/questions.txt`, one per line: `start of the fact|question|answer|unit|low|high`, or `start of the fact|question|right*;wrong;wrong;wrong`.
+
+## Offline
+
+`site/offline.js` saves every story in the background, all pictures if the switch in Settings is on, and the next seven days of On this day. The publish workflow lists each file with a fingerprint in `site/data/media.json` (`scripts/media.mjs`), so phones fetch only what is new or changed. `scripts/pictures.py` copies free Wikipedia pictures into `site/pics/`, so they work offline too.
 
 ## AI topics
 

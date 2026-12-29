@@ -58,7 +58,8 @@ function next() {
     const due = Object.entries(S.saved).filter(([id, s]) => !shown.has(id) && byId.has(id) && Date.now() > s.t + REVIEW[Math.min(s.r, 4)] * DAY);
     if (due.length) { const [id, s] = due[0]; s.r++; s.t = Date.now(); keep(); return [byId.get(id), 'From your saved']; }
   }
-  let pool = F.filter(f => free(f) && (filter ? inside(f, filter) : !S.off.includes(f.c)));
+  const got = navigator.onLine === false && Curio.canRead ? Curio.canRead : () => true; // offline: only stories on this device
+  let pool = F.filter(f => free(f) && got(f) && (filter ? inside(f, filter) : !S.off.includes(f.c)));
   if (night() && !filter) { const calm = pool.filter(f => CALM.includes(f.c) && !HARSH.test(f.h + ' ' + (f.s || ''))); if (calm.length) pool = calm; }
   const unseen = pool.filter(f => !S.seen[f.id]); if (unseen.length) pool = unseen;
   if (!pool.length) { if (!shown.size) return null; shown.clear(); return next(); }
@@ -70,7 +71,7 @@ function next() {
     pool = pool.filter(f => f.c === c); last = [c, last[0]];
   }
   if (n <= 12) { const top = pool.filter(f => f.q === 2); if (top.length) pool = top; } // open strong
-  return [roll(pool, f => [1, 2.5, 12][f.q ?? 1] * (f.i ? 3 : 1))];
+  return [roll(pool, f => [1, 2.5, 12][f.q ?? 1] * (f.i && (!Curio.canSee || Curio.canSee(f)) ? 3 : 1))];
 }
 
 /* ---------- feed ---------- */
@@ -177,7 +178,7 @@ WIDE.addEventListener('change', route);
 addEventListener('hashchange', route);
 $('sheet').addEventListener('cancel', e => { e.preventDefault(); isFull() ? setFull(false) : close(); });
 $('sheet').onclick = e => { if (e.target === $('sheet')) close(); };
-const link = (href, a, b) => { const l = el('a', 'row', el('span', 'g', a, b && el('small', '', b)), el('span', 'x', icon('go'))); l.href = href; l.target = '_blank'; l.rel = 'noopener'; return l; };
+const link = (href, a, b) => { const l = el('a', 'row', el('span', 'g', a, b && el('small', '', b)), el('span', 'x', icon('go'))); l.href = href; l.target = '_blank'; l.rel = 'noopener'; l.onclick = e => { if (navigator.onLine === false && Curio.later) { e.preventDefault(); Curio.later(href, a); } }; return l; };
 /* Full screen reading, for any window that is wider than a phone. */
 const isFull = () => document.body.classList.contains('full');
 function full() { const b = btn('ic fs', isFull() ? 'Leave full screen' : 'Read in full screen', () => setFull(!isFull()), icon(isFull() ? 'shrink' : 'grow')); return b; }
@@ -196,7 +197,7 @@ async function render(f) {
   const sh = $('sh'), box = el('div', '', el('p', 'note', 'Loading…'));
   sh.replaceChildren(el('div', 'bar', saveBtn(f), el('b', '', CATS[f.c]), full(), btn('t', '', close, 'Done')), el('h2', 'hook', f.h), box);
   sh.f = f.id; sh.classList.toggle('echo', f === cur); sh.scrollTop = 0; S.seen[f.id] = Date.now(); keep(); mark();
-  let d; try { d = await more(f); } catch { if (sh.f === f.id) sh.f = null; box.replaceChildren(el('p', 'note', 'This part has not been downloaded yet. Connect to the internet and try again.')); return; }
+  let d; try { d = await more(f); } catch { if (sh.f === f.id) sh.f = null; box.replaceChildren(el('p', 'note', 'This story is not on your device yet. Connect to the internet and open it again.')); return; }
   if (sh.f !== f.id) return;
   const out = [];
   if (f.i) try { const im = new Image(); im.onerror = () => im.parentElement?.remove(); im.src = await picture(f); im.width = f.i[2]; im.height = f.i[3]; im.alt = d.alt || ''; out.push(el('figure', 'main', im, d.cap && el('figcaption', '', whole(d.cap)))); } catch {}
@@ -249,7 +250,8 @@ function saved() {
   const l = Object.entries(S.saved).sort((a, b) => b[1].t - a[1].t).map(([id]) => byId.get(id)).filter(Boolean);
   const notes = Object.keys(S.notes).filter(id => !S.saved[id]).map(id => byId.get(id)).filter(Boolean);
   const ev = Object.entries(S.events).map(([k, e]) => Curio.eventRow(k, e, saved));
-  $('sv').replaceChildren(...(l.length || notes.length || ev.length ? [l.length ? el('div', 'grp', ...l.map(row)) : null, notes.length ? el('h2', '', 'With your notes') : null, notes.length ? el('div', 'grp', ...notes.map(row)) : null, ev.length ? el('h2', '', 'From On this day') : null, ev.length ? el('div', 'grp', ...ev) : null].filter(Boolean)
+  const lt = Curio.laterRows?.(saved) || [];
+  $('sv').replaceChildren(...(l.length || notes.length || ev.length || lt.length ? [l.length ? el('div', 'grp', ...l.map(row)) : null, notes.length ? el('h2', '', 'With your notes') : null, notes.length ? el('div', 'grp', ...notes.map(row)) : null, ev.length ? el('h2', '', 'From On this day') : null, ev.length ? el('div', 'grp', ...ev) : null, lt.length ? el('h2', '', 'Links to open when online') : null, lt.length ? el('div', 'grp', ...lt) : null].filter(Boolean)
     : [el('p', 'empty', el('b', '', 'Nothing saved yet'), 'Save a fact and it returns to your feed after 1, 3, 7 and 21 days, so it sticks.')]));
 }
 function streak() { let k = 0, d = new Date(); const key = () => d.toLocaleDateString('en-CA'); if (!S.days[key()]) d.setDate(d.getDate() - 1); while (S.days[key()]) { k++; d.setDate(d.getDate() - 1); } return k; }
@@ -299,6 +301,7 @@ function settings() {
   if (reg && !installed()) out.push(el('h2', '', 'Install'), el('div', 'grp', installer ? btn('row act', '', async () => { installer.prompt(); await installer.userChoice; installer = null; settings(); }, 'Install Curio') : el('div', 'row', el('span', 'g', 'Add to Home Screen', el('small', '', 'On iPhone: tap Share in Safari, then Add to Home Screen.')))));
   const by = el('input', 'yr'); by.type = 'number'; by.inputMode = 'numeric'; by.id = 'birth'; by.placeholder = 'Year'; by.value = S.birth || ''; by.onchange = () => { const y = +by.value; S.birth = y > 1900 && y <= new Date().getFullYear() ? y : 0; by.value = S.birth || ''; keep(); };
   const bl = el('label', 'row', el('span', 'g', 'Birth year', el('small', '', 'Marks events before your time. Stays on this device.')), by); bl.htmlFor = 'birth';
+  if (reg && 'caches' in window && Curio.offlineSection) out.push(el('h2', '', 'Offline'), Curio.offlineSection());
   out.push(el('h2', '', 'Extras'), el('div', 'grp', toggleRow('night', '3 am mode', 'Midnight to 5 am: amber colours, calmer facts, and goodnight after 15', S.night, on => { S.night = on; keep(); dusk(); reset(null); }), bl));
   out.push(el('h2', '', 'Topics in your feed'), el('div', 'grp', ...Object.keys(CATS).filter(c => F.some(f => f.c === c)).map(c => {
     const i = el('input', 'sw'); i.type = 'checkbox'; i.id = 'sw-' + c; i.checked = !S.off.includes(c);
@@ -320,7 +323,7 @@ $('sheet').addEventListener('close', () => { if (view === 'saved') { saved(); ro
 $('play').addEventListener('close', () => route());
 
 /* ---------- shared with play.js ---------- */
-const Curio = window.Curio = { S, CATS, low, label, $, el, btn, icon, toast, keep, load, more, picture, open, saveBtn, like, night, reset, go, HARSH, roll, facts:() => F, get:id => byId.get(id) };
+const Curio = window.Curio = { S, CATS, low, label, $, el, btn, icon, toast, keep, load, more, picture, open, saveBtn, toggleRow, like, night, reset, go, HARSH, roll, facts:() => F, get:id => byId.get(id) };
 
 /* ---------- start ---------- */
 (async () => {
@@ -328,13 +331,14 @@ const Curio = window.Curio = { S, CATS, low, label, $, el, btn, icon, toast, kee
   try { F = F.concat((await load('data/fresh.json')).map(f => ({ ...f, c:'fresh', q:2 }))); } catch {}
   byId = new Map(F.map(f => [f.id, f])); dusk(); reset(null); go('today'); Curio.ready?.(); setInterval(dusk, 60000);
   if ('serviceWorker' in navigator) try {
-    const r = await navigator.serviceWorker.register('sw.js'), offer = () => { if (r.waiting && navigator.serviceWorker.controller) $('upd').hidden = false; };
+    const r = await navigator.serviceWorker.register('sw.js').catch(async e => { const old = await navigator.serviceWorker.getRegistration(); if (old) return old; throw e; }), offer = () => { if (r.waiting && navigator.serviceWorker.controller) $('upd').hidden = false; };
     offer(); r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', offer));
     $('upd').onclick = () => { flush(); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once:true }); r.waiting?.postMessage('update'); };
     reg = await navigator.serviceWorker.ready;
     navigator.serviceWorker.addEventListener('message', e => { if (e.data?.open) location.hash = e.data.open.split('#')[1] || ''; });
     if (window.Notification?.permission === 'granted' && Object.values(S.push).some(Boolean)) code = await pushCode();
     if (!$('you').hidden) settings();
+    Curio.startOffline?.();
   } catch (e) { console.info('Offline and notifications unavailable here:', e.message); }
   navigator.storage?.persist?.().catch(() => {});
 })();

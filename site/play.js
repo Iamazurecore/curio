@@ -11,7 +11,7 @@ const seg = (names, on, fn, label) => { const s = el('div', 'seg', ...names.map(
 let Q = [], LINKS = new Map(), leave = null, run = 0; // run changes whenever a mode starts or closes, so late callbacks can tell
 const start = title => { S.days[today()] ||= 1; keep(); leave?.(); leave = null; run++; $('pt').textContent = title; if (!dlg.open) dlg.showModal(); $('ps').focus(); return run; };
 $('px').onclick = () => dlg.close();
-dlg.addEventListener('close', () => { leave?.(); leave = null; run++; box.replaceChildren(); if (!$('today').hidden) home(); });
+dlg.addEventListener('close', () => { leave?.(); leave = null; run++; box.replaceChildren(); if (!$('today').hidden) Curio.today(); });
 const pic = (f, cls = '') => { if (!f.i) return null; const d = el('div', 'pic ' + cls), r = f.i[2] / f.i[3]; d.style.cssText = `aspect-ratio:${r};width:min(100%,${(r * 28).toFixed(1)}vh)`; picture(f).then(s => { const i = new Image(); i.alt = ''; i.onload = () => i.classList.add('on'); i.onerror = () => d.remove(); i.src = s; d.append(i); }, () => d.remove()); return d; };
 
 /* ---------- questions ---------- */
@@ -137,7 +137,7 @@ async function fake() {
 const ODD = /\b(strange\w*|bizarre|venom\w*|poison\w*|only|surpris\w*|remarkabl\w*|amazing\w*|unusual|myster\w*|secret|dream\w*|ghost|soul|gods?|legend|survive|million|billion|never|accident\w*|gold|tomb|mumm\w*|cannibal\w*|zombie|explo\w*|spider\w*|snake\w*|naked|bone\w*)\b/gi;
 const odd = f => (f.h.match(ODD) || []).length + (f.q || 0);
 function surprise(depth = 0) {
-  start('Surprise me'); let l = facts().filter(f => !S.seen[f.id] && !S.hidden[f.id] && !S.off.includes(f.c)); if (!l.length) l = facts();
+  start('Surprise me'); let l = facts().filter(f => (!Curio.canRead || Curio.canRead(f)) && !S.seen[f.id] && !S.hidden[f.id] && !S.off.includes(f.c)); if (!l.length) l = facts();
   const fun = l.filter(f => f.q && !HARSH.test(f.h) && !/bleed|hematoma|patient|symptom|syndrome|tissue|percent of/i.test(f.h)); if (fun.length > 30) l = fun;
   if (!depth) { const c = Object.keys(CATS).map(c => [c, l.filter(f => f.c === c).length / (facts().filter(f => f.c === c).length || 1)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 3); const w = pick(c)[0]; l = l.filter(f => f.c === w); }
   const f = pick([...l].sort((a, b) => odd(b) - odd(a)).slice(0, Math.max(4, 40 - depth * 10))); S.seen[f.id] = Date.now(); keep();
@@ -179,7 +179,7 @@ function listen() {
   const speak = () => { // one sentence at a time: long utterances stall in some browsers
     const t = ++turn; if (me !== run) return; paint();
     if (i >= parts.length) { S.seen[f.id] = Date.now(); keep(); if (off && Date.now() > off) { pause(); toast('Sleep timer finished'); return; } setTimeout(() => { if (t === turn && on) { load1(); speak(); } }, 900); return; }
-    const u = new SpeechSynthesisUtterance(parts[i].replace(/⁻/g, 'minus ')); u.lang = 'en-GB'; u.rate = rate; const v = syn.getVoices().find(v => v.lang === 'en-GB' && v.localService) || syn.getVoices().find(v => /^en/.test(v.lang)); if (v) u.voice = v;
+    const u = new SpeechSynthesisUtterance(parts[i].replace(/⁻/g, 'minus ')); u.lang = 'en-GB'; u.rate = rate; const vs = syn.getVoices().filter(v => navigator.onLine !== false || v.localService), v = vs.find(v => v.lang === 'en-GB' && v.localService) || vs.find(v => v.lang === 'en-GB') || vs.find(v => /^en/.test(v.lang)); // offline: only voices stored on the device if (v) u.voice = v;
     u.onend = () => { if (t === turn && on) { i++; speak(); } }; u.onerror = e => { if (t === turn && !/interrupted|canceled/.test(e.error)) { pause(); toast('The voice stopped. Tap play to retry.'); } }; syn.speak(u);
   };
   const go = () => { on = true; syn.cancel(); speak(); navigator.wakeLock?.request('screen').then(l => { if (on && me === run) lockScr = l; else l.release(); }, () => {}); };
@@ -206,14 +206,18 @@ const GRAVE = /\b(war|wars|battles?|military|army|troops|soldiers?|naz\w+|deport
 const clean = t => !HARSH.test(t) && !GRAVE.test(t), light = e => clean(`${e.h} ${e.all}`) && clean(e.x.slice(0, 400));
 const good = e => (SCI.test(e.h) || GOOD.test(e.h)) && light(e);
 let dayData = null;
+Curio.fetchDay = async when => { // one date from Wikipedia, trimmed to what the page shows
+  const [d, m] = [when.getDate(), when.getMonth() + 1].map(n => String(n).padStart(2, '0'));
+  const r = await fetch(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/all/${m}/${d}`, { signal:AbortSignal.timeout?.(9000) }); if (!r.ok) throw Error(r.status); const j = await r.json();
+  const births = (j.births || []).map(slim).filter(b => b.x && clean(`${b.h.replace(/\(died \d+\)/, '')} ${b.x}`)).sort((a, b) => b.x.length + !!b.i * 200 - a.x.length - !!a.i * 200).slice(0, 12);
+  return { live:true, top:(j.selected || []).map(slim), births, events:(j.events || []).map(slim) };
+};
 async function getDay() {
   const d = today(); if (dayData?.d === d) return dayData;
   try { const c = JSON.parse(localStorage.getItem('curio.day3')); if (c?.d === d) return dayData = c; } catch {}
   const [, m, dd] = d.split('-');
   try {
-    const r = await fetch(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/all/${m}/${dd}`, { signal:AbortSignal.timeout?.(9000) }); if (!r.ok) throw 0; const j = await r.json();
-    const births = (j.births || []).map(slim).filter(b => b.x && clean(`${b.h.replace(/\(died \d+\)/, '')} ${b.x}`)).sort((a, b) => b.x.length + !!b.i * 200 - a.x.length - !!a.i * 200).slice(0, 12);
-    dayData = { d, live:true, top:(j.selected || []).map(slim), births, events:(j.events || []).map(slim) };
+    dayData = { ...(await Curio.savedDay?.(new Date()) || await Curio.fetchDay(new Date())), d };
     try { localStorage.setItem('curio.day3', JSON.stringify(dayData)); } catch {}
   } catch { // offline, or a viewer that blocks other sites: use dated lines from the textbooks
     const all = await load('data/days.json').catch(() => []), n = s => { const [a, b] = s.split('-'); return Date.UTC(2024, a - 1, b) / DAY; }, k = n(`${m}-${dd}`), dist = e => Math.min(Math.abs(n(e.d) - k), 366 - Math.abs(n(e.d) - k));
@@ -223,7 +227,7 @@ async function getDay() {
 }
 const ago = y => { const n = new Date().getFullYear() - y; return n < 1 ? 'this year' : n === 1 ? 'one year ago today' : `${n.toLocaleString()} years ago`; };
 const nice = s => new Date(`2024-${s}T12:00`).toLocaleDateString('en-GB', { day:'numeric', month:'long' });
-const web = (u, t) => { const a = el('a', '', t); a.href = /^https:\/\/[\w.]*wikipedia\.org\//.test(u) ? u : 'https://en.wikipedia.org/'; a.target = '_blank'; a.rel = 'noopener'; return a; };
+const web = (u, t) => { const a = el('a', '', t); a.href = /^https:\/\/[\w.]*wikipedia\.org\//.test(u) ? u : 'https://en.wikipedia.org/'; a.target = '_blank'; a.rel = 'noopener'; a.onclick = e => { if (navigator.onLine === false && Curio.later) { e.preventDefault(); Curio.later(a.href, decodeURIComponent(a.href.split('/wiki/')[1] || t).replace(/_/g, ' ')); } }; return a; };
 function event(e, tag) {
   const key = e.y + e.h.slice(0, 40), sv = btn('', '', () => { if (S.events[key]) delete S.events[key]; else S.events[key] = { y:e.y, h:e.h, u:e.u }; sv.textContent = S.events[key] ? 'Saved' : 'Save'; keep(); }, S.events[key] ? 'Saved' : 'Save'), ex = el('p', 'ex', e.x); ex.hidden = true;
   const links = el('div', 'lk', e.x ? btn('', '', b => { ex.hidden = !ex.hidden; }, 'Explore the story') : null, e.u ? web(e.u, 'Wikipedia') : null, sv);
@@ -255,10 +259,10 @@ function home() {
   const daily = el('div', 'grp', line('Guess first', due ? `${due} you missed ${due === 1 ? 'is' : 'are'} ready again` : s.streak > 1 ? `${s.streak} right in a row` : 'Predict the answer, then see it', () => guess()),
     line('Listen', 'Facts read aloud, hands-free', listen), line('On this day', 'What happened on this date', day), line('Surprise me', 'Something from a topic you rarely open', () => { allowShake(); surprise(); }));
   const deep = el('div', 'grp', line('Rabbit hole', 'Follow one fact into the next', () => rabbit()), line('Real or fake', s.fn ? `Best run: ${s.fbest}` : 'Two versions, one is true', fake), line('Boss round', B.week === week() ? `This week’s best: ${B.score} of 17` : sun ? 'It’s Sunday. A new round is ready' : 'This week’s 15 questions', boss));
-  $('td').replaceChildren(el('p', 'dt', new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' })), el('h1', '', night() ? 'Still up?' : 'Curio'),
+  $('td').replaceChildren(el('p', 'dt', new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' })), el('h1', '', night() ? 'Still up?' : 'Curio'), (() => { const o = el('p', 'offp'); o.id = 'offp'; o.hidden = true; return o; })(),
     el('div', 'tw', lead, el('div', 'tg', el('div', '', el('h2', 'first', 'Every day'), daily), el('div', '', el('h2', '', 'Go deeper'), deep))),
     s.conf.some(c => c[0] > 4) ? el('p', 'note', s.conf.map((c, i) => c[0] > 4 ? `When you say “${SURE[i].toLowerCase()}”, you are right ${Math.round(c[1] / c[0] * 100)}% of the time.` : '').filter(Boolean).join(' ')) : '');
 }
-Curio.today = home; Curio.play = m => ({ day, boss, guess:() => guess() })[m]();
+Curio.today = () => { home(); Curio.paintOffline?.(); }; Curio.play = m => ({ day, boss, guess:() => guess() })[m]();
 Curio.ready = async () => { try { Q = (await load('data/quiz.json')).filter(q => get(q.f)); LINKS = new Map((await load('data/links.json')).map(l => [l.f, l.l])); } catch (e) { console.error(e); } };
 }

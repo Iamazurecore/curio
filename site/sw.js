@@ -1,13 +1,14 @@
 /* Offline cache + notifications. The publish workflow replaces "dev" with a fingerprint of the app files. */
-const V = 'curio-shell-dev', MEDIA = 'curio-media-1'; // raise MEDIA if text/ or pics/ are rebuilt
-const SHELL = ['./', 'index.html', 'app.js', 'play.js', 'manifest.webmanifest', 'icon-192.png', 'data/facts.json', 'data/fresh.json', 'data/quiz.json', 'data/links.json', 'data/days.json'];
+const V = 'curio-shell-dev', MEDIA = 'curio-media-1', DAYS = 'curio-days-1'; // offline.js keeps MEDIA up to date file by file
+const SHELL = ['./', 'index.html', 'app.js', 'play.js', 'offline.js', 'manifest.webmanifest', 'icon-192.png', 'data/facts.json', 'data/fresh.json', 'data/quiz.json', 'data/links.json', 'data/days.json'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache:'reload' }))))));
 self.addEventListener('message', e => { if (e.data === 'update') self.skipWaiting(); });
 // Every app on username.github.io shares one cache store: only ever remove Curio's own.
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('curio-') && x !== V && x !== MEDIA).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('curio-') && x !== V && x !== MEDIA && x !== DAYS).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url), base = new URL('./', self.registration.scope).pathname;
   if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(base)) return;
+  if (e.request.headers.get('x-curio-save')) return; // offline.js is saving this file itself
   const path = u.pathname.slice(base.length), media = /^(pics|text)\//.test(path);
   e.respondWith((async () => {
     const c = await caches.open(media ? MEDIA : V), hit = await c.match(e.request, { ignoreSearch:true });

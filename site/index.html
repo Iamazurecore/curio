@@ -63,6 +63,7 @@ button.row:active{background:var(--fill)}
 #upd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tab) + 14px);background:var(--blue);color:light-dark(#fff,#000);border-radius:22px;height:44px;padding:0 20px;font-weight:600;font-size:15px;z-index:8;white-space:nowrap}
 /* today */
 .dt{color:var(--dim);font-size:15px;font-weight:500;margin:0 4px 2px}
+.offp{background:var(--cell);border-radius:12px;padding:10px 16px;font-size:15px;color:var(--dim);margin:0 0 14px}
 .lead{display:block;width:100%;text-align:left;background:var(--cell);border-radius:16px;overflow:hidden;margin-bottom:20px}.lead img{width:100%;height:230px;object-fit:cover;object-position:50% 15%;display:block;background:var(--fill)}.lead>div{padding:16px 18px 18px}.lead h2.hook{font-size:24px;color:var(--ink);font-weight:700;margin:6px 0 0}.lead .go{color:var(--blue);display:block;margin-top:12px}
 /* games */
 #play .sh{display:flex;flex-direction:column}#pl{flex:1;display:flex;flex-direction:column}.mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:22px;padding:12px 0}
@@ -170,5 +171,6 @@ nav button{max-width:none;height:44px;flex-direction:row;justify-content:flex-st
 <div id="toast" role="status"></div>
 <script src="app.js"></script>
 <script src="play.js"></script>
+<script src="offline.js"></script>
 </body>
 </html>

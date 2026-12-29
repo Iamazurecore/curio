@@ -20,14 +20,20 @@ jobs:
         timeout-minutes: 12
         run: node scripts/enrich-ai.mjs
         continue-on-error: true
+      - name: Copy new pictures into the app
+        timeout-minutes: 10
+        run: pip install -q pillow && python3 scripts/pictures.py
+        continue-on-error: true
+      - name: List files for offline use
+        run: node scripts/media.mjs
       - name: Save them
         run: |
-          git add site/data site/text
+          git add site/data site/text site/pics
           git diff --cached --quiet && exit 0
           git -c user.name=curio -c user.email=curio@users.noreply.github.com commit -m "Add new facts"
           git pull --rebase && git push
       - name: Fingerprint the app, so phones offer the update only when it really changed
-        run: sed -i "s/curio-shell-dev/curio-shell-$(cat site/index.html site/app.js site/play.js site/data/facts.json site/data/quiz.json | sha1sum | cut -c1-10)/" site/sw.js
+        run: sed -i "s/curio-shell-dev/curio-shell-$(cat site/index.html site/app.js site/play.js site/offline.js site/data/facts.json site/data/quiz.json | sha1sum | cut -c1-10)/" site/sw.js
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with: { path: site }
