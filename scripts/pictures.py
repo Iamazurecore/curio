@@ -36,7 +36,7 @@ def run(path, want, prefix):
         r['i'] = seen[r.pop('img')]; done += 1
     close(); save(path, rows); print(path, done, 'of', len(todo), 'pictures copied')
 run('data/facts.json', lambda r: r['c'] == 'ai', 'ai-')
-run('data/fresh.json', lambda r: True, 'fresh-' + datetime.date.today().strftime('%y%m%d') + '-')
+run('data/fresh.json', lambda r: '/commons/' in r.get('img', ''), 'fresh-' + datetime.date.today().strftime('%y%m%d') + '-')
 used = {r['i'][0] for r in json.load(open('data/fresh.json')) if r.get('i') and not r.get('img')}
 for p in glob.glob('pics/fresh-*.json'):
     if os.path.basename(p)[:-5] not in used: os.remove(p)

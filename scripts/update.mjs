@@ -37,7 +37,9 @@ export async function main() {
       if (head) { if (x.at(-1)?.h) x.pop(); x.push({ h: head[1] }); } else { x.push({ t: line }); n += line.length; }
     }
     if (x.at(-1)?.h) x.pop();
-    const th = s.thumbnail, pic = th ? { img: th.source, i: [0, 0, th.width, th.height] } : {};
+    // Only freely licensed pictures (Commons), and none of people: life dates in the opening mark a biography.
+    const person = /\(([^()]*\b(born|née)\b|[^()]*\b\d{3,4}\b[^()]{0,30}[–-][^()]{0,30}\b\d{3,4}\b)/i.test((x.find(b => b.t)?.t || s.extract).slice(0, 260)) || /\b(politician|singer|actor|actress|player|footballer|writer|artist|musician|activist|businessman|businesswoman|emir|king|queen)\b/i.test(s.description || '');
+    const th = s.thumbnail, pic = th && th.source.includes('/commons/') && !person ? { img: th.source, i: [0, 0, th.width, th.height] } : {};
     added.push({ ...f, s: s.extract.length > 260 ? s.extract.slice(0, 257).replace(/\s\S*$/, '…') : s.extract, x, ...pic, d: new Date().toISOString().slice(0, 10) });
   }
   const all = [...added, ...old].slice(0, KEEP);
